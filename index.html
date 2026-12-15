@@ -101,6 +101,16 @@
     .answer-status.correct{background:#dff4e3;color:#1d6331}
     .answer-status.wrong{background:#ffe5e3;color:#922b24}
     .answer-status.review{background:#fff2cc;color:#715600}
+    .answer-status.validated{background:#dbe9ff;color:#1b3f7a}
+    .verdicts{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px}
+    .verdicts .vb{border:2px solid var(--line);background:#fff;color:inherit;border-radius:999px;padding:4px 12px;font-weight:700;cursor:pointer;font-size:.9rem}
+    .verdicts .vb.on.ok{background:#1d6331;border-color:#1d6331;color:#fff}
+    .verdicts .vb.on.part{background:#a86b00;border-color:#a86b00;color:#fff}
+    .verdicts .vb.on.ko{background:#922b24;border-color:#922b24;color:#fff}
+    .answer-filter{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 14px}
+    .answer-filter button.on{background:var(--teal);border-color:var(--teal);color:#fff}
+    .savebar{position:sticky;bottom:10px;z-index:10;display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:12px 16px;background:var(--paper);border:2px solid var(--teal);border-radius:14px;box-shadow:0 6px 18px rgba(0,0,0,.12);margin-top:14px}
+    .ps-table{width:100%;border-collapse:collapse;margin:8px 0}.ps-table th,.ps-table td{border:1px solid #888;padding:5px 7px;text-align:left;font-size:10.5pt}.ps-table thead th{background:#eef2f5}
     .autocorrect{padding:14px 16px;border:1px solid var(--line);border-radius:12px;background:var(--soft);margin:12px 0}
     .check,.verify,.wrong{display:inline-block;border-radius:999px;padding:2px 8px;font-size:.82rem;font-weight:800;margin-right:6px}
     .check{background:#dcefe2;color:#185b2d}.verify{background:#fff0c4;color:#725000}.wrong{background:#f8dddd;color:#7f2727}
@@ -120,6 +130,8 @@
     @media(max-width:760px){.grid,.grid3,.result-grid,.archive,.answer-compare{grid-template-columns:1fr}.answer-grid{grid-template-columns:1fr}.answer-grid .head{display:none}.score{grid-template-columns:1fr}.topbar{position:static}.shell{padding:0 12px 40px}.hero,.card{padding:18px}}
     @media print{
       body{background:#fff;font-size:11pt}.topbar,.tabs,.screen-only,#candidatePanel,#guidePanel{display:none!important}.shell{max-width:none;margin:0;padding:0}.hero{display:none}.panel{display:none!important}#evaluatorPanel{display:block!important}.card{box-shadow:none;border:0;padding:0;margin:0}.print-only{display:block}.result-grid{grid-template-columns:repeat(3,1fr)}details{display:block}details>div{display:block!important}summary{display:none}.actions{display:none}.route{border:2px solid #222;background:#fff}textarea,input,select{border:1px solid #777}
+      #evaluationContent{display:none!important}#printSummary{display:block}#printSummary p{margin:6px 0}.print-only h1{font-size:16pt;margin:0 0 4px}
+      @page{margin:12mm}
     }
   </style>
 </head>
@@ -718,6 +730,7 @@
 
     <section id="evaluatorPanel" class="panel">
       <div class="print-only"><h1>Synthèse du positionnement de prévisite</h1><p id="printIdentity"></p></div>
+      <div class="print-only" id="printSummary"></div>
       <div class="card screen-only" id="trainerLockCard">
         <h2>Espace formateur</h2>
         <p>Cette rubrique est réservée au formateur. Saisissez le mot de passe formateur pour voir les tests reçus, les réponses, les résultats et les règles de positionnement.</p>
@@ -733,7 +746,7 @@
           <h2>Tests reçus</h2>
           <p class="small muted">Tous les tests envoyés depuis les postes, rangés par code prévisite. Ils sont effacés automatiquement 12 mois après leur dernière modification.</p>
           <div class="archive"><div><label for="onlineList">Choisir un test</label><select id="onlineList"><option value="">Aucun test chargé</option></select></div><button class="secondary" type="button" id="loadOnline">Ouvrir</button><button class="danger" type="button" id="deleteOnline">Supprimer du serveur</button></div>
-          <div class="inline" style="margin-top:10px"><button class="secondary" type="button" id="refreshOnline">Actualiser la liste</button><span class="small muted" id="onlineMessage"></span></div>
+          <div class="inline" style="margin-top:10px"><button class="secondary" type="button" id="refreshOnline">Actualiser la liste</button><button class="secondary" type="button" id="exportAllExcel">Tous les tests reçus en Excel</button><span class="small muted" id="onlineMessage"></span></div>
         </div>
         <div class="card">
           <h2>Temps de passation enregistré</h2>
@@ -747,9 +760,10 @@
           <div class="score head"><div>Domaine</div><div>Étape 1</div><div>Étape 2</div><div>Étape 3</div></div>
           <div class="score"><strong>Français</strong><input data-eval data-save id="sf1" type="number" min="0" max="20" step="0.5" value="0"><input data-eval data-save id="sf2" type="number" min="0" max="20" step="0.5" value="0"><input data-eval data-save id="sf3" type="number" min="0" max="20" step="0.5" value="0"></div>
           <div class="score"><strong>Mathématiques</strong><input data-eval data-save id="sm1" type="number" min="0" max="20" step="0.5" value="0"><input data-eval data-save id="sm2" type="number" min="0" max="20" step="0.5" value="0"><input data-eval data-save id="sm3" type="number" min="0" max="20" step="0.5" value="0"></div>
-          <div class="score"><strong>Bureautique</strong><div><span id="autoOffice">0/7 QCM</span></div><div>Mise en pratique</div><div>Adaptation</div></div>
+          <div class="score"><strong>Bureautique</strong><div><small>Théorie (sur 10)</small><br><span id="autoOffice">0/10</span></div><div><small>Pratique (sur 6 actions)</small><br><span id="officePractice">0/6</span></div><div><small>Adaptation</small><br><span id="officeAdapt">Non réalisée</span></div></div>
+          <p class="small muted">Bureautique — théorie : 7 QCM et 3 réponses écrites (questions 2, 6 et 7). Pratique : les 6 actions du mini-Word, réglables dans « Observation de la mise en pratique ».</p>
           <div class="actions"><button class="primary" type="button" id="autoCorrect">Relancer la pré-correction automatique</button></div>
-          <p class="small muted">Les scores proposés peuvent être modifiés par l’évaluateur. La correction automatique ne remplace pas l’analyse d’une formulation inhabituelle, d’un trouble identifié ou d’une compensation.</p>
+          <p class="small muted">Vos validations réponse par réponse (Correcte, En partie, Incorrecte) remplacent la correction automatique de la question et sont reprises par « Relancer la pré-correction ». Ce bouton ne touche pas aux conditions de la mise en pratique. Les scores peuvent aussi être tapés à la main, mais ils seront recalculés à la prochaine validation ou pré-correction. La correction automatique ne remplace pas l’analyse d’une formulation inhabituelle, d’un trouble identifié ou d’une compensation.</p>
         </div>
 
         <div class="card">
@@ -761,7 +775,7 @@
           <h3>Documents produits dans le mini-Word</h3><div id="mwDocs"></div>
         </div>
 
-        <div class="card" id="answerReview"><h2>Réponses du stagiaire et correction</h2><p class="small muted">Chaque réponse est présentée en face de la réponse attendue. Pour les questions ouvertes, les éléments affichés sont des repères de correction : une autre formulation pertinente peut être acceptée.</p><div id="answerDump"></div></div>
+        <div class="card" id="answerReview"><h2>Réponses du stagiaire et correction</h2><p class="small muted">Chaque réponse est présentée en face de la réponse attendue. Pour les questions ouvertes, les éléments affichés sont des repères de correction : une autre formulation pertinente peut être acceptée.</p><p class="small">Sous chaque réponse, validez le travail : <strong>Correcte</strong>, <strong>En partie</strong> (moitié des points) ou <strong>Incorrecte</strong>. Votre choix remplace la correction automatique et les scores se recalculent. Cliquez à nouveau sur le bouton choisi pour revenir à la correction automatique.</p><div class="answer-filter screen-only" id="answerFilter"><button type="button" class="secondary on" data-f="tout">Tout</button><button type="button" class="secondary" data-f="francais">Français</button><button type="button" class="secondary" data-f="maths">Mathématiques</button><button type="button" class="secondary" data-f="bureautique">Bureautique</button><button type="button" class="secondary" data-f="arelire">À relire (non validées)</button></div><input type="hidden" id="verdicts" data-save value="{}"><div id="answerDump"></div></div>
 
         <div class="card">
           <h2>Résultats et proposition de parcours</h2>
@@ -774,7 +788,7 @@
           <p><strong>Décision de l’équipe :</strong></p>
           <div class="options"><label class="option"><input type="radio" name="teamDecision" value="3 mois" data-save>3 mois</label><label class="option"><input type="radio" name="teamDecision" value="6 mois" data-save>6 mois</label><label class="option"><input type="radio" name="teamDecision" value="9 mois" data-save>9 mois</label><label class="option"><input type="radio" name="teamDecision" value="évaluation complémentaire" data-save>Évaluation complémentaire</label></div>
           <label for="decisionReason">Motif de confirmation ou d’ajustement</label><textarea id="decisionReason" data-save></textarea>
-          <div class="actions screen-only"><button class="primary" type="button" id="compute">Actualiser les résultats</button><button class="secondary" type="button" onclick="window.print()">Imprimer la synthèse</button><button class="secondary" type="button" id="exportFull">Exporter le dossier</button><button class="danger" type="button" id="resetAll">Nouvelle passation / Nouveau stagiaire</button></div>
+          <div class="actions screen-only"><button class="primary" type="button" id="compute">Actualiser les résultats</button><button class="secondary" type="button" id="printSummaryBtn">Imprimer la synthèse</button><button class="secondary" type="button" id="exportExcel">Exporter en Excel</button><button class="secondary" type="button" id="exportFull">Exporter le dossier (JSON)</button><button class="danger" type="button" id="resetAll">Nouvelle passation / Nouveau stagiaire</button></div>
         </div>
         <div class="card">
           <h2>Règles de positionnement à appliquer</h2>
@@ -789,8 +803,10 @@
             <tr><td>Un seul N1 ou majorité de N2</td><td>6 mois</td></tr>
             <tr><td>Deux ou trois N1</td><td>9 mois</td></tr>
           </tbody></table>
+          <p><strong>Bureautique :</strong> théorie sur 10 (7 QCM et 3 réponses écrites) et pratique sur les 6 actions du mini-Word, plus l’adaptation. N2 = théorie ≥ 6/10 et au moins 4 actions sur 6 réalisées ; N3 = théorie ≥ 8/10, au moins 5 actions sur 6 et adaptation réalisée ; sinon N1.</p>
           <p><strong>Garde-fous :</strong> aucun parcours de 3 mois avec un N1. Deux N1 conduisent à 9 mois. Un score inférieur à 8/20 à l’étape 1 en français ou en mathématiques conduit à envisager 9 mois ou une évaluation complémentaire. La décision finale reste pluridisciplinaire.</p>
         </div>
+        <div class="savebar screen-only"><button class="primary" type="button" id="saveEval">Enregistrer les modifications</button><span id="saveEvalMsg" class="small">Pensez à enregistrer après vos corrections.</span></div>
       </div>
     </section>
 
@@ -810,6 +826,7 @@
           <tr><td>Toute combinaison avec un seul N1, ou majorité de N2</td><td>6 mois</td></tr>
           <tr><td>Deux ou trois domaines N1</td><td>9 mois</td></tr>
         </tbody></table>
+        <p><strong>Bureautique :</strong> théorie sur 10 (7 QCM et 3 réponses écrites) et pratique sur les 6 actions du mini-Word, plus l’adaptation. N2 = théorie ≥ 6/10 et au moins 4 actions sur 6 réalisées ; N3 = théorie ≥ 8/10, au moins 5 actions sur 6 et adaptation réalisée ; sinon N1.</p>
         <p><strong>Garde-fous :</strong> aucun parcours de 3 mois n’est proposé en présence d’un N1. Un score inférieur à 8/20 à l’étape 1 en français ou en mathématiques conduit à envisager 9 mois ou une évaluation complémentaire. La décision finale tient compte de la fatigabilité, des limitations fonctionnelles, des compensations, du projet professionnel et du rythme de réalisation.</p>
       </div>
     </section>
@@ -834,6 +851,13 @@
     let jeton=null,onlineTests=[],openedRemote=null;
     let prep=(()=>{try{return JSON.parse(localStorage.getItem(PREP_KEY)||'null')}catch{return null}})();
     let candidatePages=[],currentPage=0;
+    let answerFilter='tout';
+    const DOMAINES=[['francais','Français'],['maths','Mathématiques et raisonnement logique'],['bureautique','Bureautique']];
+    const VERDICT_LABEL={ok:'Correcte',part:'En partie',ko:'Incorrecte'},VERDICT_FACTOR={ok:1,part:0.5,ko:0};
+    function verdicts(){try{return JSON.parse($('#verdicts').value||'{}')||{}}catch{return{}}}
+    // Points d'une question : la validation du formateur (Correcte / En partie / Incorrecte) remplace la correction automatique.
+    function vpts(k,auto,max){const v=verdicts()[k];return Object.prototype.hasOwnProperty.call(VERDICT_FACTOR,v)?max*VERDICT_FACTOR[v]:auto}
+    function virg(n){return String(Math.round(n*100)/100).replace('.',',')}
     $('#practiceRows').innerHTML=actions.map((a,i)=>`<tr><td>${a}</td><td class="small" id="pa${i+1}"></td><td><select id="p${i+1}" data-save data-eval><option value="0">Non réalisé</option><option value="3">Réalisé</option></select></td></tr>`).join('');
 
     function buildCandidatePages(){
@@ -850,7 +874,7 @@
     function values(){const o={};$$('[data-save]').forEach(el=>{if(el.type==='radio'||el.type==='checkbox'){if(el.checked)o[el.name||el.id]=el.value||true}else o[el.id]=el.value});return o}
     function draft(){return{version:3,data:values(),timer:{...timerState},currentDossierId,savedAt:new Date().toISOString()}}
     function save(updateArchive=true){const payload=draft();if(!openedRemote)localStorage.setItem(KEY,JSON.stringify(payload));updateProgress();renderAnswers();updateTimerUI();if(updateArchive&&timerState.completedAt&&currentDossierId)archiveDossier(false);$('#progressText').textContent='Enregistré sur cet ordinateur à '+new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});}
-    function load(data){$$('[data-save]').forEach(el=>{if(el.type==='radio'||el.type==='checkbox'){el.checked=data[el.name||el.id]===el.value||data[el.name||el.id]===true}else if(data[el.id]!==undefined)el.value=data[el.id]});MW.fromField();ACT.fromField();compute();updateProgress();renderAnswers()}
+    function load(data){$('#verdicts').value='{}';$$('[data-save]').forEach(el=>{if(el.type==='radio'||el.type==='checkbox'){el.checked=data[el.name||el.id]===el.value||data[el.name||el.id]===true}else if(data[el.id]!==undefined)el.value=data[el.id]});MW.fromField();ACT.fromField();compute();updateProgress();renderAnswers()}
     function updateProgress(){const els=$$('#candidatePanel [data-save]');let done=0;const seen=new Set();els.forEach(el=>{const k=el.name||el.id;if(seen.has(k))return;seen.add(k);if(el.type==='radio'){if(document.querySelector(`input[name="${el.name}"]:checked`))done++}else if(String(el.value).trim())done++});const pct=Math.round(done/seen.size*100)||0;$('#progressBar').style.width=pct+'%';$('#progressText').textContent=`${pct} % des champs de passation renseignés · sauvegarde automatique locale.`}
     document.addEventListener('input',e=>{if(e.target.matches('[data-save]'))save()});document.addEventListener('change',e=>{if(e.target.matches('[data-save]')){save();compute()}});
     $('#saveNow').onclick=save;
@@ -910,7 +934,7 @@
     $('#evaluatorCode').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();unlockTrainer()}});
 
     function answerMatch(value,expected){const v=String(value||'').trim(),e=String(expected||'').trim();if(!v)return false;if(e.includes(',')){const wanted=e.split(',').map(x=>x.trim());if(wanted.every(x=>/^-?\d+(?:\.\d+)?$/.test(x))){const allPositive=wanted.every(x=>Number(x)>=0);const pattern=allPositive?/\d+(?:[.,]\d+)?/g:/-?\d+(?:[.,]\d+)?/g;const got=(v.match(pattern)||[]).map(x=>Number(x.replace(',','.')));return got.length===wanted.length&&got.every((x,i)=>Math.abs(x-Number(wanted[i]))<0.0001)}const pv=plain(v);let pos=-1;return wanted.every(x=>{const next=pv.indexOf(plain(x),pos+1);if(next<0)return false;pos=next;return true})}if(/^-?\d+(?:\.\d+)?$/.test(e)){const got=Number(v.replace(',','.').replace(/[^0-9.-]/g,''));return Number.isFinite(got)&&Math.abs(got-Number(e))<0.0001}return plain(v)===plain(e)}
-    function objective(group){const els=$$(`[data-math="${group}"]`);let ok=0;els.forEach(el=>{const v=el.type==='radio'?(el.checked?el.value:''):el.value;if(answerMatch(v,el.dataset.answer))ok++});return {ok,total:els.length,pct:els.length?ok/els.length:0}}
+    function objective(group){const els=$$(`[data-math="${group}"]`);let ok=0;els.forEach(el=>{const v=el.type==='radio'?(el.checked?el.value:''):el.value;ok+=vpts(el.name||el.id,answerMatch(v,el.dataset.answer)?1:0,1)});return {ok,total:els.length,pct:els.length?ok/els.length:0}}
     function text(id){return String($('#'+id)?.value||'').trim()}
     function plain(v){return String(v||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[’']/g,"'").replace(/[^a-z0-9' ]/g,' ').replace(/\s+/g,' ').trim()}
     function surface(v){return String(v||'').normalize('NFC').replace(/’/g,"'").replace(/\s+([?.!,;:])/g,'$1').replace(/\s+/g,' ').trim()}
@@ -919,47 +943,48 @@
     function frenchSuggestion(){
       let s1=0,s2=0,s3=0;const notes=[];
       const verbs=[['f1a',[/mangeaient/,/ont mange/],'Phrase 1 hier : « mangeaient » ou « ont mangé »'],['f1b',[/mangeront/],'Phrase 1 demain : « mangeront »'],['f1c',[/finissaient/,/ont fini/],'Phrase 2 hier : « finissaient » ou « ont fini »'],['f1d',[/finiront/],'Phrase 2 demain : « finiront »'],['f1e',[/suis parti/,/suis partie/,/partais/],'Phrase 3 hier : « suis parti(e) » ou « partais »'],['f1f',[/partirai/],'Phrase 3 demain : « partirai »']];
-      const verbOk=verbs.filter(([id,p])=>contains(id,p)).length;const verbErrors=verbs.filter(([id,p])=>text(id)&&!contains(id,p)).map(x=>x[2]);s1+=verbOk;
+      const verbOk=verbs.filter(([id,p])=>contains(id,p)).length;const verbErrors=verbs.filter(([id,p])=>text(id)&&!contains(id,p)).map(x=>x[2]);s1+=verbs.reduce((n,[id,p])=>n+vpts(id,contains(id,p)?1:0,1),0);
       const exact=[['f2a','Cette pièce est étroite.'],['f2b',"L'université est à côté de l'épicerie."],['f2c','Aimez-vous flâner à Paris le long de la Seine ?']];
-      const accentOk=exact.filter(([id,a])=>surface(text(id))===surface(a)).length;s1+=accentOk;
+      const accentOk=exact.filter(([id,a])=>surface(text(id))===surface(a)).length;s1+=exact.reduce((n,[id,a])=>n+vpts(id,surface(text(id))===surface(a)?1:0,1),0);
       const plural1=['garcons','vont','pharmacie','matin'].filter(x=>plain(text('f3a')).includes(x)).length;
       const plural2=['ils','sont','passionnes','patinage','artistique'].filter(x=>plain(text('f3b')).includes(x)).length;
-      s1+=(plural1/4*2.5)+(plural2/5*2.5);
+      s1+=vpts('f3a',plural1/4*2.5,2.5)+vpts('f3b',plural2/5*2.5,2.5);
       const f4=text('f4'),pc=sentenceCount(f4),wc=plain(f4).split(' ').filter(Boolean).length;
-      s1+=pc>=4&&pc<=6?3:pc>=2?2:wc>=10?1:0;
-      s1+=/(previsite|test|evaluation|niveau|formation)/.test(plain(f4))?1.5:0;
-      s1+=/(apprendre|progresser|ameliorer|developper|acquerir)/.test(plain(f4))?1.5:0;
+      s1+=vpts('f4',(pc>=4&&pc<=6?3:pc>=2?2:wc>=10?1:0)+(/(previsite|test|evaluation|niveau|formation)/.test(plain(f4))?1.5:0)+(/(apprendre|progresser|ameliorer|developper|acquerir)/.test(plain(f4))?1.5:0),6);
       notes.push(`${verbOk}/6 transformations verbales repérées`,verbErrors.length?`Réponses renseignées mais non reconnues : ${verbErrors.join(' ; ')}`:'',`${accentOk}/3 phrases avec accents et majuscules exacts`,'Production personnelle de l’étape 1 à relire.');
 
       const info=[['f5a',['mardi 6','10 h','10h']],['f5b',['mercredi 7','14 h','14h']],['f5c',['bureau 204']],['f5d',['dossier']],['f5e',['confirmer','presence']]];
-      const infoOk=info.filter(([id,p])=>p.every(x=>plain(text(id)).includes(plain(x)))||p.some(x=>plain(text(id)).includes(plain(x)))).length;s2+=infoOk;
-      const f6=plain(text('f6'));let f6s=0;f6s+=/(bonjour|madame)/.test(f6)?1:0;f6s+=/(confirme|presence|disponible)/.test(f6)?2:0;f6s+=/(mercredi|7 octobre|14 h|14h)/.test(f6)?2:0;f6s+=/(cordialement|merci|salutations)/.test(f6)?2:0;s2+=f6s;
-      const f7=surface(text('f7')),f7p=plain(f7);const f7s=f7.toLowerCase();const corr=[/vos conseils/,/j'ai bien/,/les étapes/,/je vous envoie\b/,/les documents/,/documents demandés/,/reste à votre/,/votre accueil/];const corrOk=corr.filter(r=>r.test(f7s)).length;s2+=corrOk;
+      const infoOk=info.filter(([id,p])=>p.every(x=>plain(text(id)).includes(plain(x)))||p.some(x=>plain(text(id)).includes(plain(x)))).length;s2+=info.reduce((n,[id,p])=>n+vpts(id,(p.every(x=>plain(text(id)).includes(plain(x)))||p.some(x=>plain(text(id)).includes(plain(x))))?1:0,1),0);
+      const f6=plain(text('f6'));let f6s=0;f6s+=/(bonjour|madame)/.test(f6)?1:0;f6s+=/(confirme|presence|disponible)/.test(f6)?2:0;f6s+=/(mercredi|7 octobre|14 h|14h)/.test(f6)?2:0;f6s+=/(cordialement|merci|salutations)/.test(f6)?2:0;s2+=vpts('f6',f6s,7);
+      const f7=surface(text('f7')),f7p=plain(f7);const f7s=f7.toLowerCase();const corr=[/vos conseils/,/j'ai bien/,/les étapes/,/je vous envoie\b/,/les documents/,/documents demandés/,/reste à votre/,/votre accueil/];const corrOk=corr.filter(r=>r.test(f7s)).length;s2+=vpts('f7',corrOk,8);
       notes.push(`${infoOk}/5 informations du rendez-vous repérées`,`Réponse professionnelle : ${f6s}/7 critères automatiques`,`Correction du message : ${corrOk}/8 éléments repérés.`);
 
-      const act=ACT.score();s3+=act.pts;
-      const f9=plain(text('f9'));const priority=/(reserv|salle b)/.test(f9)&&/(avant 9|9 h|urgence|priorit|delai)/.test(f9);s3+=priority?3:0;
-      const f11=plain(text('f11'));s3+=[/(bureau|madame legrand|salle c|autre salle)/,/(accord|demande|contact|message)/,/(9 h 30|9h30)/,/(salle b|indisponible)/,/(accueil|relais|nadia|ne pas quitter)/].filter(r=>r.test(f11)).length;
-      const f12=plain(text('f12'));s3+=[/(bonjour|madame|responsable)/,/(salle b|indisponible)/,/(bureau|salle c|solution|propose)/,/(cordialement|merci|possible|accord)/].filter(r=>r.test(f12)).length;
-      const f13=text('f13'),f13p=plain(f13);s3+=sentenceCount(f13)===3?1:0;s3+=/(9 h 30|9h30|claire martin|nova services)/.test(f13p)?1:0;s3+=/(salle b|bureau|salle c|solution)/.test(f13p)?1:0;s3+=/(imprim|document|exemplaire|legrand|responsable)/.test(f13p)?1:0;
+      const act=ACT.score();s3+=vpts('f8',act.pts,4);
+      const f9=plain(text('f9'));const priority=/(reserv|salle b)/.test(f9)&&/(avant 9|9 h|urgence|priorit|delai)/.test(f9);s3+=vpts('f9',priority?3:0,3);
+      const f11=plain(text('f11'));s3+=vpts('f11',[/(bureau|madame legrand|salle c|autre salle)/,/(accord|demande|contact|message)/,/(9 h 30|9h30)/,/(salle b|indisponible)/,/(accueil|relais|nadia|ne pas quitter)/].filter(r=>r.test(f11)).length,5);
+      const f12=plain(text('f12'));s3+=vpts('f12',[/(bonjour|madame|responsable)/,/(salle b|indisponible)/,/(bureau|salle c|solution|propose)/,/(cordialement|merci|possible|accord)/].filter(r=>r.test(f12)).length,4);
+      const f13=text('f13'),f13p=plain(f13);s3+=vpts('f13',(sentenceCount(f13)===3?1:0)+(/(9 h 30|9h30|claire martin|nova services)/.test(f13p)?1:0)+(/(salle b|bureau|salle c|solution)/.test(f13p)?1:0)+(/(imprim|document|exemplaire|legrand|responsable)/.test(f13p)?1:0),4);
       notes.push(`Actions de la question 8 : ${act.detail}`);
+      const nv=Object.keys(verdicts()).filter(k=>/^f/.test(k)).length;if(nv)notes.push(`${nv} réponse${nv>1?'s':''} validée${nv>1?'s':''} par le formateur`);
       return{scores:[Math.min(20,Math.round(s1*2)/2),Math.min(20,Math.round(s2*2)/2),Math.min(20,Math.round(s3*2)/2)],notes};
     }
     function autoData(){const f=frenchSuggestion(),m=['m1','m2','m3'].map(objective);return{french:f,math:m,office:officeKnowledge()}}
     function mathScore(s){return Math.round(s.pct*40)/2}
-    function renderAutoCorrection(){const a=autoData();$('#autoSummary').textContent=`Pré-correction proposée : français ${a.french.scores.join(' / ')} sur 20 · mathématiques ${a.math.map(mathScore).join(' / ')} sur 20 · bureautique ${a.office.ok}/${a.office.total} connaissances reconnues.`;$('#autoDetails').innerHTML=`<p><span class="check">Automatique</span>Calculs mathématiques, QCM bureautique et repérage de mots-clés dans les trois réponses rédigées.</p><p><span class="verify">À vérifier</span>${a.french.notes.filter(Boolean).map(esc).join(' · ')}</p><p><span class="verify">À vérifier</span>Une formulation pertinente peut être acceptée même si les mots-clés ne sont pas reconnus. Les explications de raisonnement mathématique et la mise en pratique bureautique restent soumises à l’observation humaine.</p>`;return a}
-    function autoCorrectAll(silent=false){const a=renderAutoCorrection();a.french.scores.forEach((v,i)=>$('#sf'+(i+1)).value=v);a.math.forEach((s,i)=>$('#sm'+(i+1)).value=mathScore(s));compute();save(false);if(!silent)alert('Les scores proposés ont été recalculés. Relisez les productions signalées avant de valider le positionnement.')}
-    $('#autoCorrect').onclick=()=>{if(confirm('Relancer la pré-correction et remplacer les scores français et mathématiques actuellement affichés ?'))autoCorrectAll(false)};
+    function renderAutoCorrection(){const a=autoData();$('#autoSummary').textContent=`Pré-correction proposée : français ${a.french.scores.join(' / ')} sur 20 · mathématiques ${a.math.map(mathScore).join(' / ')} sur 20 · bureautique : théorie ${virg(a.office.ok)}/${a.office.total}.`;$('#autoDetails').innerHTML=`<p><span class="check">Automatique</span>Calculs mathématiques, QCM bureautique et repérage de mots-clés dans les trois réponses rédigées.</p><p><span class="verify">À vérifier</span>${a.french.notes.filter(Boolean).map(esc).join(' · ')}</p><p><span class="verify">À vérifier</span>Une formulation pertinente peut être acceptée même si les mots-clés ne sont pas reconnus. Les explications de raisonnement mathématique et la mise en pratique bureautique restent soumises à l’observation humaine.</p>`;return a}
+    function autoCorrectAll(silent=false){const a=renderAutoCorrection();a.french.scores.forEach((v,i)=>$('#sf'+(i+1)).value=v);a.math.forEach((s,i)=>$('#sm'+(i+1)).value=mathScore(s));compute();save(false);if(!silent)alert('Les scores ont été recalculés en tenant compte de vos validations. Pensez à enregistrer.')}
+    $('#autoCorrect').onclick=()=>{if(confirm('Recalculer les scores français et mathématiques à partir des réponses et de vos validations (Correcte, En partie, Incorrecte) ? Les scores tapés à la main seront remplacés. Les conditions de la mise en pratique ne changent pas.'))autoCorrectAll(false)};
     function officeWrittenValid(id,value){const v=plain(value),words=v.split(' ').filter(Boolean).length;if(words<4)return false;if(id==='b2'){const copy=/(copi|dupli)/.test(v)&&/(conserv|garde|reste|original|double|deux)/.test(v);const cut=/(coup)/.test(v)&&/(deplac|retir|enlev|supprim|change.*emplacement)/.test(v);return copy&&cut}if(id==='b6')return/(selection|choisi|cliqu|curseur|ouvrir|lancer|activer|bouton|lien)/.test(v);if(id==='b7')return/(menu|contextuel|option|action|propriet|renomm|supprim|copi|coll)/.test(v);return false}
-    function officeKnowledge(){let qcmOk=0,qcmTotal=0;['b1','b3','b4','b5','b8','b9','b10'].forEach(n=>{qcmTotal++;const c=document.querySelector(`input[name="${n}"][data-correct]`);if(c&&c.checked)qcmOk++});const writtenIds=['b2','b6','b7'],writtenOk=writtenIds.filter(id=>officeWrittenValid(id,text(id))).length;return{ok:qcmOk+writtenOk,total:qcmTotal+writtenIds.length,qcmOk,qcmTotal,writtenOk,writtenTotal:writtenIds.length}}
+    function officeKnowledge(){let qcmOk=0,qcmTotal=0;['b1','b3','b4','b5','b8','b9','b10'].forEach(n=>{qcmTotal++;const c=document.querySelector(`input[name="${n}"][data-correct]`);qcmOk+=vpts(n,c&&c.checked?1:0,1)});const writtenIds=['b2','b6','b7'],writtenOk=writtenIds.reduce((s,id)=>s+vpts(id,officeWrittenValid(id,text(id))?1:0,1),0);return{ok:qcmOk+writtenOk,total:qcmTotal+writtenIds.length,qcmOk,qcmTotal,writtenOk,writtenTotal:writtenIds.length}}
     function domainLevel(a,b,c){a=+a||0;b=+b||0;c=+c||0;if(a>=10&&b>=12&&c>=14)return 3;if(a>=10&&b>=12)return 2;return 1}
-    function officeLevel(){const q=officeKnowledge();const ps=actions.map((_,i)=>+$('#p'+(i+1)).value||0);const avg=ps.reduce((x,y)=>x+y,0)/ps.length;const ad=+$('#adaptation').value||0;if(q.ok>=8&&avg>=2.5&&ad===3)return 3;if(q.ok>=6&&avg>=1.75)return 2;return 1}
+    function officePractice(){const n=actions.filter((_,i)=>+$('#p'+(i+1)).value===3).length;return{n,total:actions.length,adapt:+$('#adaptation').value===3}}
+    // Même règle qu'avant, écrite en actions : moyenne ≥ 2,5/3 = au moins 5 actions sur 6 ; moyenne ≥ 1,75/3 = au moins 4 actions sur 6.
+    function officeLevel(){const q=officeKnowledge(),p=officePractice();if(q.ok>=8&&p.n>=5&&p.adapt)return 3;if(q.ok>=6&&p.n>=4)return 2;return 1}
     function route(levels,scores){const count=n=>levels.filter(x=>x===n).length;if((count(3)===3)||(count(3)===2&&count(2)===1))return{m:3,r:'Les trois domaines sont au moins au niveau 2 et deux domaines atteignent le niveau 3.'};if(count(1)>=2)return{m:9,r:'Au moins deux domaines nécessitent un accompagnement régulier.'};if(scores.f1<8||scores.m1<8)return{m:9,r:'Une fragilité importante apparaît dans les fondamentaux de français ou de mathématiques.'};return{m:6,r:'Le profil est intermédiaire ou hétérogène et nécessite une consolidation ciblée.'}}
     function compute(){
       const f=[+$('#sf1').value||0,+$('#sf2').value||0,+$('#sf3').value||0],m=[+$('#sm1').value||0,+$('#sm2').value||0,+$('#sm3').value||0];
       const lf=domainLevel(...f),lm=domainLevel(...m),lo=officeLevel();const q=officeKnowledge();
-      $('#autoOffice').textContent=`${q.ok}/${q.total} connaissances reconnues · QCM ${q.qcmOk}/${q.qcmTotal} · réponses ${q.writtenOk}/${q.writtenTotal}`;$('#levelFrench').textContent='N'+lf;$('#levelMath').textContent='N'+lm;$('#levelOffice').textContent='N'+lo;
-      $('#detailFrench').textContent=`Scores ${f.join(' / ')}`;$('#detailMath').textContent=`Scores ${m.join(' / ')}`;const p=actions.map((_,i)=>+$('#p'+(i+1)).value||0);$('#detailOffice').textContent=`Connaissances ${q.ok}/${q.total} · pratique ${(p.reduce((a,b)=>a+b,0)/p.length).toFixed(1)}/3`;
+      const op=officePractice();$('#autoOffice').textContent=`${virg(q.ok)}/${q.total} (QCM ${virg(q.qcmOk)}/${q.qcmTotal} · écrites ${virg(q.writtenOk)}/${q.writtenTotal})`;$('#officePractice').textContent=`${op.n}/${op.total} actions réalisées`;$('#officeAdapt').textContent=op.adapt?'Réalisée':'Non réalisée';$('#levelFrench').textContent='N'+lf;$('#levelMath').textContent='N'+lm;$('#levelOffice').textContent='N'+lo;
+      $('#detailFrench').textContent=`Scores ${f.join(' / ')}`;$('#detailMath').textContent=`Scores ${m.join(' / ')}`;$('#detailOffice').textContent=`Théorie ${virg(q.ok)}/${q.total} · pratique ${op.n}/${op.total} actions · adaptation ${op.adapt?'réalisée':'non réalisée'}`;
       const rr=route([lf,lm,lo],{f1:f[0],m1:m[0]});$('#routeResult').textContent=`Parcours de ${rr.m} mois`;$('#routeReason').textContent=rr.r+' Cette proposition doit être confirmée par l’équipe.';
       $('#printIdentity').textContent=[activeCode()?'Code prévisite '+activeCode().code:'',$('#date').value,$('#project').value].filter(Boolean).join(' · ');
       updateTimerUI();renderAnswers();
@@ -1023,8 +1048,14 @@
       if(/^draftM/.test(el.id))return{label:'Brouillon non noté',className:'review'};
       return{label:'Relecture nécessaire',className:'review'};
     }
-    function renderAnswers(){const sections=[['francais','Français'],['maths','Mathématiques et raisonnement logique'],['bureautique','Bureautique']];let html='';sections.forEach(([id,title])=>{const seen=new Set(),items=[];$$(`[data-domain="${id}"]`).forEach(el=>{const k=el.name||el.id;if(seen.has(k))return;if(el.type==='radio'||el.type==='checkbox')seen.add(k);const v=fieldValue(el),expected=expectedAnswer(el),status=answerStatus(el,v);items.push(`<div class="answer-item"><div class="answer-question">${esc(fieldLabel(el))}</div><div class="answer-compare"><div class="answer-box"><small>Réponse du stagiaire</small>${esc(String(v).trim()||'Non renseignée')}</div><div class="answer-box expected"><small>Réponse attendue / repères</small>${esc(expected)}</div></div><span class="answer-status ${status.className}">${status.label}</span></div>`)});html+=`<section class="answer-section"><h3>${title}</h3>${items.length?items.join(''):'<p class="muted">Aucune réponse trouvée dans ce domaine.</p>'}</section>`});$('#answerDump').innerHTML=html}
-    function resultSnapshot(){const a=autoData();return{francais:$('#levelFrench').textContent,mathematiques:$('#levelMath').textContent,bureautique:$('#levelOffice').textContent,parcours:$('#routeResult').textContent,motif:$('#routeReason').textContent,precorrection:{francais:a.french.scores,mathematiques:a.math.map(mathScore),bureautiqueConnaissances:`${a.office.ok}/${a.office.total}`,pointsAVerifier:a.french.notes}}}
+    function answerItems(){const out=[],V=verdicts(),mathKeys=new Set($$('[data-math]').map(e=>e.name||e.id));DOMAINES.forEach(([id,title])=>{const seen=new Set();$$(`[data-domain="${id}"]`).forEach(el=>{const k=el.name||el.id;if(seen.has(k))return;seen.add(k);const v=fieldValue(el);out.push({domain:id,domainTitle:title,key:k,question:fieldLabel(el),answer:String(v).trim(),expected:expectedAnswer(el),auto:answerStatus(el,v),verdict:V[k]||'',draft:/^draftM/.test(k),scored:id!=='maths'||mathKeys.has(k)})})});return out}
+    function answerHtml(x){const st=x.verdict?`<span class="answer-status validated">Formateur : ${VERDICT_LABEL[x.verdict]}</span> <span class="small muted">(correction automatique : ${x.auto.label})</span>`:`<span class="answer-status ${x.auto.className}">${x.auto.label}</span>`;
+      const btns=x.draft?'':`<div class="verdicts screen-only" data-k="${esc(x.key)}"><span class="small">Validation :</span>${['ok','part','ko'].map(v=>`<button type="button" class="vb ${v}${x.verdict===v?' on':''}" data-v="${v}" aria-pressed="${x.verdict===v}">${{ok:'✓ Correcte',part:'½ En partie',ko:'✗ Incorrecte'}[v]}</button>`).join('')}${x.scored?'':'<span class="small muted">(question non comptée dans le score)</span>'}</div>`;
+      return`<div class="answer-item"><div class="answer-question">${esc(x.question)}</div><div class="answer-compare"><div class="answer-box"><small>Réponse du stagiaire</small>${esc(x.answer||'Non renseignée')}</div><div class="answer-box expected"><small>Réponse attendue / repères</small>${esc(x.expected)}</div></div>${st}${btns}</div>`}
+    function renderAnswers(){const items=answerItems();let html='';DOMAINES.forEach(([id,title])=>{if(!['tout','arelire',id].includes(answerFilter))return;const shown=items.filter(x=>x.domain===id&&(answerFilter!=='arelire'||(!x.verdict&&!x.draft&&x.auto.className==='review')));html+=`<section class="answer-section"><h3>${title}</h3>${shown.length?shown.map(answerHtml).join(''):`<p class="muted">${answerFilter==='arelire'?'Rien à relire dans ce domaine.':'Aucune réponse trouvée dans ce domaine.'}</p>`}</section>`});$('#answerDump').innerHTML=html}
+    $('#answerFilter').addEventListener('click',e=>{const b=e.target.closest('button[data-f]');if(!b)return;answerFilter=b.dataset.f;$$('#answerFilter button').forEach(x=>x.classList.toggle('on',x===b));renderAnswers()});
+    $('#answerDump').addEventListener('click',e=>{const b=e.target.closest('.vb');if(!b)return;const k=b.closest('.verdicts').dataset.k,V=verdicts();if(V[k]===b.dataset.v)delete V[k];else V[k]=b.dataset.v;$('#verdicts').value=JSON.stringify(V);evalDirty();autoCorrectAll(true);save()});
+    function resultSnapshot(){const a=autoData();return{francais:$('#levelFrench').textContent,mathematiques:$('#levelMath').textContent,bureautique:$('#levelOffice').textContent,parcours:$('#routeResult').textContent,motif:$('#routeReason').textContent,precorrection:{francais:a.french.scores,mathematiques:a.math.map(mathScore),bureautiqueConnaissances:`${a.office.ok}/${a.office.total}`,bureautiquePratique:`${officePractice().n}/${actions.length}`,validationsFormateur:Object.keys(verdicts()).length,pointsAVerifier:a.french.notes}}}
     function makeId(){return(globalThis.crypto&&crypto.randomUUID)?crypto.randomUUID():'dossier-'+Date.now()+'-'+Math.random().toString(16).slice(2)}
     function archiveDossier(showMessage=false){compute();if(!currentDossierId)currentDossierId=makeId();const ac=activeCode();const record={id:currentDossierId,name:ac?ac.code:'Sans code prévisite',code:ac?ac.code:'',cle:ac?ac.cle:'',date:$('#date').value||new Date().toISOString().slice(0,10),project:$('#project').value.trim(),data:values(),timer:{...timerState,accumulatedMs:elapsedMs(),runningSince:null},result:resultSnapshot(),updatedAt:new Date().toISOString()};queueSend(record);if(showMessage)$('#progressText').textContent='Passation envoyée au formateur.'}
     function download(name,obj){const blob=new Blob([JSON.stringify(obj,null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),500)}
@@ -1041,7 +1072,7 @@
     async function api(path,{method='GET',body=null,auth=false,timeout=10000}={}){const c=new AbortController(),t=setTimeout(()=>c.abort(),timeout);try{const h={};if(body)h['Content-Type']='application/json';if(auth&&jeton)h.Authorization='Bearer '+jeton;const r=await fetch(SERVEUR+path,{method,headers:h,body:body?JSON.stringify(body):null,signal:c.signal});let data=null;try{data=await r.json()}catch{}return{ok:r.ok,status:r.status,data}}finally{clearTimeout(t)}}
     function outbox(){try{return JSON.parse(localStorage.getItem(OUT_KEY)||'{}')}catch{return{}}}
     let sendTimer=null;
-    function queueSend(r){if(!r||!r.code||!r.cle)return;const o=outbox();o[r.id]={id:r.id,code:r.code,cle:r.cle,date:r.date,project:r.project,data:r.data,timer:r.timer,result:r.result,termine:!!(r.timer&&r.timer.completedAt)};localStorage.setItem(OUT_KEY,JSON.stringify(o));clearTimeout(sendTimer);sendTimer=setTimeout(flushOutbox,3000)}
+    function queueSend(r){if(!r||!r.code||!r.cle)return;const o=outbox();o[r.id]={id:r.id,code:r.code,cle:r.cle,date:r.date,project:r.project,data:r.data,timer:r.timer,result:r.result,termine:!!(r.timer&&r.timer.completedAt)};localStorage.setItem(OUT_KEY,JSON.stringify(o));clearTimeout(sendTimer);sendTimer=setTimeout(()=>flushOutbox().then(evalSaved),3000)}
     let flushing=null;
     function flushOutbox(){if(flushing)return flushing;flushing=(async()=>{clearTimeout(sendTimer);let all=true;for(const [id,p] of Object.entries(outbox())){try{const r=await api('/api/passation',{method:'POST',body:p});if(r.ok||r.status===400||r.status===403){const o=outbox();if(JSON.stringify(o[id])===JSON.stringify(p))delete o[id];localStorage.setItem(OUT_KEY,JSON.stringify(o));if(!r.ok){all=false;console.warn('Test refusé par le serveur',p.code,r.data)}}else all=false}catch{all=false}}return all})().finally(()=>{flushing=null});return flushing}
     async function prepare(){
@@ -1071,6 +1102,52 @@
       $('#onlineMessage').textContent=`${onlineTests.length} test${onlineTests.length>1?'s':''} reçu${onlineTests.length>1?'s':''} · mis à jour à ${new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})}`;
     }
     $('#prepare').onclick=prepare;
+    // ── Enregistrer les modifications du formateur ──
+    function evalDirty(){if(trainerUnlocked)$('#saveEvalMsg').textContent='Modifications pas encore enregistrées.'}
+    function evalSaved(ok){if(!trainerUnlocked||!activeCode())return;$('#saveEvalMsg').textContent=ok?`Modifications enregistrées sur le serveur à ${new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})}.`:'Envoi impossible pour le moment (connexion ?). Les modifications restent sur ce poste et partiront dès que possible. Vous pouvez réessayer.'}
+    $('#evaluationContent').addEventListener('input',evalDirty);$('#evaluationContent').addEventListener('change',evalDirty);
+    $('#saveEval').onclick=async()=>{const msg=$('#saveEvalMsg');compute();save(false);if(!activeCode()){msg.textContent='Enregistré sur ce poste. Aucun test du serveur n’est ouvert : rien à envoyer.';return}archiveDossier(false);msg.textContent='Enregistrement…';evalSaved(await flushOutbox())};
+    // ── Synthèse condensée à imprimer ──
+    function buildPrintSummary(){compute();const f=[1,2,3].map(i=>+$('#sf'+i).value||0),m=[1,2,3].map(i=>+$('#sm'+i).value||0),q=officeKnowledge(),op=officePractice(),items=answerItems().filter(x=>!x.draft),val=items.filter(x=>x.verdict).length,rel=items.filter(x=>!x.verdict&&x.auto.className==='review').length,dec=document.querySelector('input[name="teamDecision"]:checked'),cell=a=>a.map(x=>`<td>${virg(x)}/20</td>`).join('');
+      $('#printSummary').innerHTML=`<p>Temps actif : ${formatDuration(elapsedMs())}</p><table class="ps-table"><thead><tr><th>Domaine</th><th>Étape 1</th><th>Étape 2</th><th>Étape 3</th><th>Niveau</th></tr></thead><tbody><tr><th>Français</th>${cell(f)}<td><b>${esc($('#levelFrench').textContent)}</b></td></tr><tr><th>Mathématiques</th>${cell(m)}<td><b>${esc($('#levelMath').textContent)}</b></td></tr><tr><th>Bureautique</th><td>Théorie ${virg(q.ok)}/${q.total}</td><td>Pratique ${op.n}/${op.total} actions</td><td>Adaptation ${op.adapt?'réalisée':'non réalisée'}</td><td><b>${esc($('#levelOffice').textContent)}</b></td></tr></tbody></table>`
+      +`<p><b>Première proposition :</b> ${esc($('#routeResult').textContent)}. ${esc($('#routeReason').textContent)}</p><p><b>Décision de l’équipe :</b> ${esc(dec?dec.value:'non renseignée')}${text('decisionReason')?' — '+esc(text('decisionReason')):''}</p>`
+      +(text('evalNotes')?`<p><b>Aides, compensations et observations :</b> ${esc(text('evalNotes'))}</p>`:'')
+      +`<p class="small">Correction : ${val} réponse${val>1?'s':''} validée${val>1?'s':''} par le formateur${rel?` · ${rel} réponse${rel>1?'s':''} rédigée${rel>1?'s':''} pas encore relue${rel>1?'s':''}`:''}. Le détail des réponses figure dans l’export Excel.</p>`}
+    $('#printSummaryBtn').onclick=()=>{buildPrintSummary();window.print()};
+    window.addEventListener('beforeprint',()=>{if(trainerUnlocked)buildPrintSummary()});
+    // ── Export Excel (.xlsx fabriqué dans la page, sans outil extérieur) ──
+    function zipStore(files){const T=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;T[n]=c>>>0}
+      const crc=b=>{let c=0xFFFFFFFF;for(let i=0;i<b.length;i++)c=T[(c^b[i])&255]^(c>>>8);return(c^0xFFFFFFFF)>>>0};const parts=[],central=[];let off=0;
+      for(const [name,data] of files){const k=crc(data),h=new DataView(new ArrayBuffer(30)),c=new DataView(new ArrayBuffer(46));
+        h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(6,0x0800,true);h.setUint16(12,33,true);h.setUint32(14,k,true);h.setUint32(18,data.length,true);h.setUint32(22,data.length,true);h.setUint16(26,name.length,true);
+        c.setUint32(0,0x02014b50,true);c.setUint16(4,20,true);c.setUint16(6,20,true);c.setUint16(8,0x0800,true);c.setUint16(14,33,true);c.setUint32(16,k,true);c.setUint32(20,data.length,true);c.setUint32(24,data.length,true);c.setUint16(28,name.length,true);c.setUint32(42,off,true);
+        parts.push(new Uint8Array(h.buffer),name,data);central.push(new Uint8Array(c.buffer),name);off+=30+name.length+data.length}
+      const size=central.reduce((n,b)=>n+b.length,0),e=new DataView(new ArrayBuffer(22));e.setUint32(0,0x06054b50,true);e.setUint16(8,files.length,true);e.setUint16(10,files.length,true);e.setUint32(12,size,true);e.setUint32(16,off,true);
+      return new Blob([...parts,...central,new Uint8Array(e.buffer)])}
+    function xlsxBlob(sheets){const enc=new TextEncoder(),X=s=>String(s??'').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g,'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'),H='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',NS='http://schemas.openxmlformats.org/',REL=NS+'officeDocument/2006/relationships/';
+      const col=i=>{let s='';i++;while(i){s=String.fromCharCode(65+(i-1)%26)+s;i=Math.floor((i-1)/26)}return s};
+      const sheetXml=sh=>H+`<worksheet xmlns="${NS}spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>`+sh.widths.map((w,i)=>`<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`).join('')+'</cols><sheetData>'+sh.rows.map((row,r)=>`<row r="${r+1}">`+row.map((v,c)=>{const ref=col(c)+(r+1),s=r===0?1:0;return typeof v==='number'&&isFinite(v)?`<c r="${ref}" s="${s}"><v>${v}</v></c>`:`<c r="${ref}" s="${s}" t="inlineStr"><is><t xml:space="preserve">${X(v)}</t></is></c>`}).join('')+'</row>').join('')+'</sheetData></worksheet>';
+      const styles=H+`<styleSheet xmlns="${NS}spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFDCE8F2"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
+      const files=[['[Content_Types].xml',H+`<Types xmlns="${NS}package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>`+sheets.map((_,i)=>`<Override PartName="/xl/worksheets/sheet${i+1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')+'</Types>'],
+        ['_rels/.rels',H+`<Relationships xmlns="${NS}package/2006/relationships"><Relationship Id="rId1" Type="${REL}officeDocument" Target="xl/workbook.xml"/></Relationships>`],
+        ['xl/workbook.xml',H+`<workbook xmlns="${NS}spreadsheetml/2006/main" xmlns:r="${NS}officeDocument/2006/relationships"><sheets>`+sheets.map((s,i)=>`<sheet name="${X(s.name.replace(/[\[\]:*?\/\\]/g,' ').slice(0,31))}" sheetId="${i+1}" r:id="rId${i+1}"/>`).join('')+'</sheets></workbook>'],
+        ['xl/_rels/workbook.xml.rels',H+`<Relationships xmlns="${NS}package/2006/relationships">`+sheets.map((_,i)=>`<Relationship Id="rId${i+1}" Type="${REL}worksheet" Target="worksheets/sheet${i+1}.xml"/>`).join('')+`<Relationship Id="rId${sheets.length+1}" Type="${REL}styles" Target="styles.xml"/></Relationships>`],
+        ['xl/styles.xml',styles],...sheets.map((s,i)=>[`xl/worksheets/sheet${i+1}.xml`,sheetXml(s)])];
+      return new Blob([zipStore(files.map(([n,t])=>[enc.encode(n),enc.encode(t)]))],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})}
+    function saveBlob(name,blob){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
+    function exportExcel(){compute();const ac=activeCode(),code=ac?ac.code:'sans-code',f=[1,2,3].map(i=>+$('#sf'+i).value||0),m=[1,2,3].map(i=>+$('#sm'+i).value||0),q=officeKnowledge(),op=officePractice(),dec=document.querySelector('input[name="teamDecision"]:checked'),c=MW.check(ac?ac.code:'');
+      const synth=[['Rubrique','Valeur'],['Code prévisite',code],['Date',$('#date').value],['Projet',$('#project').value.trim()],['Temps actif',formatDuration(elapsedMs())],
+        ['Français étape 1 (/20)',f[0]],['Français étape 2 (/20)',f[1]],['Français étape 3 (/20)',f[2]],['Niveau français',$('#levelFrench').textContent],
+        ['Mathématiques étape 1 (/20)',m[0]],['Mathématiques étape 2 (/20)',m[1]],['Mathématiques étape 3 (/20)',m[2]],['Niveau mathématiques',$('#levelMath').textContent],
+        ['Bureautique théorie (/10)',q.ok],['dont QCM (/7)',q.qcmOk],['dont réponses écrites (/3)',q.writtenOk],['Bureautique pratique (actions réalisées /6)',op.n],['Adaptation',op.adapt?'Réalisée':'Non réalisée'],['Niveau bureautique',$('#levelOffice').textContent],
+        ['Première proposition',$('#routeResult').textContent],['Motif',$('#routeReason').textContent],['Décision de l’équipe',dec?dec.value:''],['Motif de la décision',text('decisionReason')],['Aides, compensations et observations',text('evalNotes')]];
+      const rep=[['Domaine','Question','Réponse du stagiaire','Réponse attendue / repères','Correction automatique','Validation du formateur']].concat(answerItems().filter(x=>!x.draft).map(x=>[x.domainTitle,x.question,x.answer||'Non renseignée',x.expected,x.auto.label,x.verdict?VERDICT_LABEL[x.verdict]:'']));
+      const prat=[['Action','Correction automatique','Condition retenue']].concat(actions.map((a,i)=>[a,c.items[i]?(c.items[i].ok?'Réalisé':'Non réalisé')+' · '+c.items[i].detail:'',+$('#p'+(i+1)).value===3?'Réalisé':'Non réalisé']),[['Adaptation au changement demandé',(c.adaptation.ok?'Réalisée':'Non réalisée')+' · '+c.adaptation.detail,op.adapt?'Réalisée':'Non réalisée']]);
+      saveBlob(`previsite_${code}.xlsx`,xlsxBlob([{name:'Synthèse',rows:synth,widths:[40,70]},{name:'Réponses',rows:rep,widths:[18,45,45,45,22,20]},{name:'Mise en pratique',rows:prat,widths:[38,70,18]}]))}
+    $('#exportExcel').onclick=exportExcel;
+    $('#exportAllExcel').onclick=()=>{if(!onlineTests.length)return alert('Aucun test reçu à exporter. Cliquez d’abord sur « Actualiser la liste ».');
+      const rows=[['Code prévisite','Date','État','Temps actif','Scores français','Niveau français','Scores mathématiques','Niveau mathématiques','Bureautique théorie','Bureautique pratique','Niveau bureautique','Première proposition','Décision de l’équipe','Dernière mise à jour']].concat(onlineTests.map(x=>{const r=x.result||{},d=x.data||{},p=r.precorrection||{};return[x.code,x.date||'',x.termine?'Terminé':'En cours',formatDuration(x.timer?.accumulatedMs||0),[d.sf1,d.sf2,d.sf3].map(v=>v??'').join(' / '),r.francais||'',[d.sm1,d.sm2,d.sm3].map(v=>v??'').join(' / '),r.mathematiques||'',p.bureautiqueConnaissances||'',p.bureautiquePratique||'',r.bureautique||'',r.parcours||'',d.teamDecision||'',x.maj_le?new Date(x.maj_le).toLocaleString('fr-FR'):'']}));
+      saveBlob('previsite_tous_les_tests.xlsx',xlsxBlob([{name:'Tests reçus',rows,widths:[16,12,10,12,16,10,18,10,14,14,10,22,22,20]}]))};
     MW.onChange=()=>save();
     function applyPracticeAuto(){const c=MW.check(activeCode()?activeCode().code:'');c.items.forEach((x,i)=>{const s=$('#p'+(i+1));if(s)s.value=x.ok?'3':'0'});$('#adaptation').value=c.adaptation.ok?'3':'0';compute()}
     function renderPracticeAuto(){const c=MW.check(activeCode()?activeCode().code:''),mark=x=>`<span class="${x.ok?'mw-ok':'mw-ko'}">${x.ok?'Réalisé':'Non réalisé'}</span> · ${esc(x.detail)}`;c.items.forEach((x,i)=>{const td=$('#pa'+(i+1));if(td)td.innerHTML=mark(x)});$('#adaptAuto').innerHTML='Correction automatique : '+mark(c.adaptation);$('#mwDocs').innerHTML=MW.filesHtml()}
