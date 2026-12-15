@@ -697,24 +697,31 @@
             const exactFolder=('previsite '+String(code||'')).toLowerCase(),exactV1=(String(code||'')+'_projet.docx').toLowerCase(),exactV2=(String(code||'')+'_projet_v2.docx').toLowerCase();
             const folder=st.folders.find(f=>f.toLowerCase()===exactFolder)||st.folders.find(f=>norm(f).includes('previsite')&&c&&norm(f).includes(c));
             const isV1=f=>c&&norm(f.name)===c+'projet',isV2=f=>c&&norm(f.name)===c+'projetv2';
-            const v1=st.files.find(isV1)||st.files.filter(f=>!isV2(f)).sort((a,b)=>a.savedAt<b.savedAt?-1:1)[0];
-            const v2=st.files.find(isV2);
-            const blocks=(v1&&v1.doc||[]).filter(b=>textOf(b));const title=blocks[0];const body=blocks.slice(1).filter(b=>b.t==='p');const bullets=blocks.filter(b=>b.t==='li');
-            const sentences=body.map(textOf).join(' ').split(/[.!?]+/).filter(s=>s.trim().split(' ').length>=3).length;
-            const titleTxt=title?norm(textOf(title)):'';const runs=title?(title.r||[]).filter(r=>r.x.trim()):[];
-            const tBold=runs.length&&runs.every(r=>r.b),tSize=runs.length&&runs.every(r=>Math.abs(r.s-16)<0.6),tCenter=title&&title.a==='center',tText=titleTxt.includes('monprojetprofessionnel');
-            const v1Exact=st.files.find(f=>f.folder===folder&&f.name.toLowerCase()===exactV1);
-            out.push({ok:!!folder&&st.files.some(f=>f.folder===folder),detail:folder?`Dossier « ${folder} »${folder.toLowerCase()===exactFolder?' (nom exact ✓)':` (nom attendu : « PREVISITE ${code} »)`}${st.files.some(f=>f.folder===folder)?', document rangé dedans':', mais vide'}`:`Pas de dossier « PREVISITE ${code||'code'} » (dossiers créés : ${st.folders.join(', ')||'aucun'})`});
-            out.push({ok:!!v1&&sentences>=3,detail:v1?`Document « ${v1.name} » : ${sentences} phrase${sentences>1?'s':''} sur le projet`:'Aucun document enregistré'});
-            out.push({ok:!!(tText&&tBold&&tSize&&tCenter),detail:title?[yn(tText,'texte « Mon projet professionnel »'),yn(tBold,'gras'),yn(tSize,'taille 16'),yn(tCenter,'centré')].join(' · '):'Pas de titre'});
-            out.push({ok:bullets.length>=3,detail:`${bullets.length} élément${bullets.length>1?'s':''} en liste à puces`});
-            out.push({ok:!!v1Exact,detail:`Nom attendu : « ${code}_Projet.docx » dans « PREVISITE ${code} » · ${st.files.length?'enregistré : '+st.files.map(f=>'« '+(f.folder?f.folder+' › ':'Documents › ')+f.name+' »').join(', '):'aucun fichier enregistré'}`});
-            out.push({ok:!!st.reopened,detail:st.reopened?'Document fermé puis rouvert':'Le document n’a pas été fermé puis rouvert'});
-            const v2b=(v2&&v2.doc||[]).filter(b=>textOf(b));const v2Title=v2b[0]?norm(textOf(v2b[0])):'';
+            const tri=st.files.slice().sort((a,b)=>a.savedAt<b.savedAt?-1:1);
+            const v1=st.files.find(isV1)||tri.find(f=>!isV2(f));
+            const v2=st.files.find(isV2)||tri.find(f=>f!==v1&&!isV1(f));
+            const un=v1||v2,blocs=(un&&un.doc||[]),title=blocs.filter(b=>textOf(b))[0],bullets=blocs.filter(b=>b.t==='li');
+            const runs=title?(title.r||[]).filter(r=>r.x.trim()):[];
+            const tBold=runs.length>0&&runs.every(r=>r.b),tSize=runs.length>0&&runs.every(r=>Math.abs(r.s-16)<0.6),tCenter=!!title&&title.a==='center',nT=[tBold,tSize,tCenter].filter(Boolean).length;
+            const dossier=folder||st.folders[0],exactD=!!dossier&&dossier.toLowerCase()===exactFolder,procheD=!!dossier&&(norm(dossier).includes('previsite')||(!!c&&norm(dossier).includes(c)));
+            const exact1=!!un&&un.name.toLowerCase()===exactV1,proche1=!!un&&(norm(un.name).includes('projet')||(!!c&&norm(un.name).includes(c)));
+            const exact2=!!v2&&v2.name.toLowerCase()===exactV2,proche2=!!v2&&norm(v2.name).includes('v2');
             const dateRe=/\b\d{1,2}\s*[\/.\-]\s*\d{1,2}\s*[\/.\-]\s*\d{2,4}\b|\b\d{1,2}(er)?\s+(janvier|fevrier|février|mars|avril|mai|juin|juillet|aout|août|septembre|octobre|novembre|decembre|décembre)\b/i;
-            const hasDate=v2b.slice(1,3).some(b=>dateRe.test(textOf(b)));const v2Exact=v2&&v2.name.toLowerCase()===exactV2;
-            const adaptation={ok:!!(v2&&v2Title.includes('monobjectifprofessionnel')&&hasDate&&folder&&v2.folder===folder),detail:v2?[yn(v2Title.includes('monobjectifprofessionnel'),'titre « Mon objectif professionnel »'),yn(hasDate,'date sous le titre'),yn(!!folder&&v2.folder===folder,'rangé dans le dossier'),yn(v2Exact,`nom exact « ${code}_Projet_V2.docx »`)].join(' · ')+(v2Exact?'':` (nom donné : « ${v2.name} »)`):`Pas de fichier « ${code}_Projet_V2.docx »`};
-            return{items:out,adaptation}}
+            const b2=((v2||v1)&&(v2||v1).doc||[]).filter(b=>textOf(b)),titre2=!!b2[0]&&norm(textOf(b2[0])).includes('monobjectif'),date2=b2.slice(0,3).some(b=>dateRe.test(textOf(b)));
+            const add=(v,detail)=>out.push({v,detail});
+            add(st.folders.length?1:0,st.folders.length?`Dossier créé : ${st.folders.map(f=>'« '+f+' »').join(', ')}`:'Aucun dossier créé');
+            add(st.files.length?1:st.doc!==null?0.5:0,st.files.length?`Document enregistré${blocs.some(b=>textOf(b))?'':' (vide, mais créé)'}`:st.doc!==null?'Document ouvert dans Word, mais jamais enregistré':'Aucun document créé');
+            add(exactD?1:procheD?0.5:0,dossier?`Nom donné : « ${dossier} » · attendu : « PREVISITE ${code} »`:'Pas de dossier');
+            add(exact1?1:proche1?0.5:0,un?`Nom donné : « ${un.name} » · attendu : « ${code}_Projet.docx »`:'Pas de document');
+            add(un&&un.folder?1:0,un?(un.folder?`Rangé dans « ${un.folder} »`:'Laissé dans Documents, hors du dossier'):'Pas de document');
+            add(nT===3?1:nT?0.5:0,title?[yn(tBold,'gras'),yn(tSize,'taille 16'),yn(tCenter,'centré')].join(' · '):'Pas de titre à mettre en forme');
+            add(bullets.length>=3?1:bullets.length?0.5:0,`${bullets.length} élément${bullets.length>1?'s':''} en liste à puces`);
+            add(st.reopened?1:0,st.reopened?'Document fermé puis rouvert':'Le document n’a pas été fermé puis rouvert');
+            add(v2?1:0,v2?`Deuxième document : « ${v2.name} »`:'Pas de deuxième version');
+            add(exact2?1:proche2?0.5:0,v2?`Nom donné : « ${v2.name} » · attendu : « ${code}_Projet_V2.docx »`:'Pas de deuxième version');
+            add((titre2?0.5:0)+(date2?0.5:0),[yn(titre2,'titre « Mon objectif professionnel »'),yn(date2,'date sous le titre')].join(' · '));
+            const mots=blocs.map(textOf).join(' ').split(/\s+/).filter(Boolean).length;
+            return{items:out,note:un?`Texte écrit dans le document : ${mots} mot${mots>1?'s':''} (pour information, non noté).`:''}}
           function filesHtml(){if(!st.files.length)return'<p class="muted">Aucun document enregistré dans le mini-Word.</p>';
             return st.files.map(f=>`<p><strong>${esc((f.folder?'Documents › '+f.folder+' › ':'Documents › ')+f.name)}</strong> <span class="small muted">enregistré le ${f.savedAt?new Date(f.savedAt).toLocaleString('fr-FR',{dateStyle:'short',timeStyle:'short'}):'?'}</span></p><div class="mw-doc">${render(f.doc)}</div>`).join('')}
           function fromField(){try{st={...blank(),...JSON.parse(field.value||'{}')}}catch{st=blank()}if(!Array.isArray(st.folders))st.folders=[];if(!Array.isArray(st.files))st.files=[];
@@ -748,6 +755,13 @@
           <div class="archive"><div><label for="onlineList">Choisir un test</label><select id="onlineList"><option value="">Aucun test chargé</option></select></div><button class="secondary" type="button" id="loadOnline">Ouvrir</button><button class="danger" type="button" id="deleteOnline">Supprimer du serveur</button></div>
           <div class="inline" style="margin-top:10px"><button class="secondary" type="button" id="refreshOnline">Actualiser la liste</button><button class="secondary" type="button" id="exportAllExcel">Tous les tests reçus en Excel</button><span class="small muted" id="onlineMessage"></span></div>
         </div>
+        <div class="card screen-only" id="secretaireCard">
+          <h2>Résultats pour la secrétaire</h2>
+          <p class="small">Un seul fichier Excel pour tous les tests terminés d’une date : projet, niveaux, avis, nombre de mois et appréciation. La colonne « Nom et prénom » est vide : complétez-la dans Excel, jamais ici.</p>
+          <div class="grid"><div><label for="secDate">Date de la prévisite</label><select id="secDate"><option value="">Aucun test terminé</option></select></div><div><label for="secMail">Adresse mail de la secrétaire</label><input id="secMail" type="text" inputmode="email" autocomplete="off" placeholder="facultatif, gardée sur ce poste seulement"></div></div>
+          <div class="actions"><button class="primary" type="button" id="secExcel">1. Télécharger l’Excel</button><button class="secondary" type="button" id="secEnvoi">2. Préparer le mail</button></div>
+          <p class="small muted" id="secMsg">Téléchargez l’Excel, ajoutez les noms, enregistrez-le, puis joignez-le au mail préparé.</p>
+        </div>
         <div class="card">
           <h2>Temps de passation enregistré</h2>
           <div class="grid3"><p><strong>Début</strong><br><span id="evalStart">Non démarré</span></p><p><strong>Fin</strong><br><span id="evalEnd">Non terminée</span></p><p><strong>Temps actif</strong><br><span id="evalDuration">00:00:00</span></p></div>
@@ -760,17 +774,18 @@
           <div class="score head"><div>Domaine</div><div>Étape 1</div><div>Étape 2</div><div>Étape 3</div></div>
           <div class="score"><strong>Français</strong><input data-eval data-save id="sf1" type="number" min="0" max="20" step="0.5" value="0"><input data-eval data-save id="sf2" type="number" min="0" max="20" step="0.5" value="0"><input data-eval data-save id="sf3" type="number" min="0" max="20" step="0.5" value="0"></div>
           <div class="score"><strong>Mathématiques</strong><input data-eval data-save id="sm1" type="number" min="0" max="20" step="0.5" value="0"><input data-eval data-save id="sm2" type="number" min="0" max="20" step="0.5" value="0"><input data-eval data-save id="sm3" type="number" min="0" max="20" step="0.5" value="0"></div>
-          <div class="score"><strong>Bureautique</strong><div><small>Théorie (sur 10)</small><br><span id="autoOffice">0/10</span></div><div><small>Pratique (sur 6 actions)</small><br><span id="officePractice">0/6</span></div><div><small>Adaptation</small><br><span id="officeAdapt">Non réalisée</span></div></div>
-          <p class="small muted">Bureautique — théorie : 7 QCM et 3 réponses écrites (questions 2, 6 et 7). Pratique : les 6 actions du mini-Word, réglables dans « Observation de la mise en pratique ».</p>
+          <div class="score"><strong>Bureautique</strong><div><strong id="sb1">0/20</strong><br><small>Créer</small></div><div><strong id="sb2">0/20</strong><br><small>Nommer, ranger, mettre en forme</small></div><div><strong id="sb3">0/20</strong><br><small>Rouvrir et adapter</small></div></div>
+          <p class="small muted">Bureautique : les manipulations comptent le plus. La théorie (<span id="autoOffice">0/10</span>) vaut 6 points sur 20 à l’étape 1 seulement. Le contenu et l’orthographe du document Word ne sont pas notés.</p>
+          <p class="small" id="manuelInfo" hidden></p><input type="hidden" id="manuels" data-save value="[]">
           <div class="actions"><button class="primary" type="button" id="autoCorrect">Relancer la pré-correction automatique</button></div>
-          <p class="small muted">Vos validations réponse par réponse (Correcte, En partie, Incorrecte) remplacent la correction automatique de la question et sont reprises par « Relancer la pré-correction ». Ce bouton ne touche pas aux conditions de la mise en pratique. Les scores peuvent aussi être tapés à la main, mais ils seront recalculés à la prochaine validation ou pré-correction. La correction automatique ne remplace pas l’analyse d’une formulation inhabituelle, d’un trouble identifié ou d’une compensation.</p>
+          <p class="small muted">Vos validations réponse par réponse (Correcte, En partie, Incorrecte) remplacent la correction automatique de la question et sont reprises par « Relancer la pré-correction ». Ce bouton ne touche pas aux conditions de la mise en pratique. Une note tapée à la main est conservée quand vous validez une réponse ; seul « Relancer la pré-correction » la remplace. La correction automatique ne remplace pas l’analyse d’une formulation inhabituelle, d’un trouble identifié ou d’une compensation.</p>
         </div>
 
         <div class="card">
           <h2>Observation de la mise en pratique bureautique</h2>
           <p class="small muted">Correction automatique à partir du mini-Word, faite à la fin du test. Vous pouvez changer chaque condition après vérification.</p>
-          <table><thead><tr><th>Action</th><th>Correction automatique</th><th>Condition de réalisation</th></tr></thead><tbody id="practiceRows"></tbody></table>
-          <label for="adaptation">Adaptation au changement demandé</label><select id="adaptation" data-save data-eval><option value="0">Non réalisée</option><option value="3">Réalisée</option></select><p class="small" id="adaptAuto"></p>
+          <table><thead><tr><th>Action</th><th>Correction automatique</th><th>Condition retenue</th></tr></thead><tbody id="practiceRows"></tbody></table>
+          <p class="small muted" id="adaptAuto"></p>
           <label for="evalNotes">Aides, compensations et observations</label><textarea id="evalNotes" data-save></textarea>
           <h3>Documents produits dans le mini-Word</h3><div id="mwDocs"></div>
         </div>
@@ -779,6 +794,8 @@
 
         <div class="card">
           <h2>Résultats et proposition de parcours</h2>
+          <p class="small">Projet écrit par le stagiaire : <strong id="projetEcrit">non renseigné</strong></p>
+          <label for="famille">Famille de métier visée</label><select id="famille" data-save data-eval></select>
           <div class="result-grid">
             <div class="result"><span>Français</span><strong id="levelFrench">N1</strong><small id="detailFrench"></small></div>
             <div class="result"><span>Mathématiques</span><strong id="levelMath">N1</strong><small id="detailMath"></small></div>
@@ -787,24 +804,27 @@
           <div class="route"><span>Première proposition</span><br><strong id="routeResult">Parcours de 9 mois</strong><p id="routeReason"></p></div>
           <p><strong>Décision de l’équipe :</strong></p>
           <div class="options"><label class="option"><input type="radio" name="teamDecision" value="3 mois" data-save>3 mois</label><label class="option"><input type="radio" name="teamDecision" value="6 mois" data-save>6 mois</label><label class="option"><input type="radio" name="teamDecision" value="9 mois" data-save>9 mois</label><label class="option"><input type="radio" name="teamDecision" value="évaluation complémentaire" data-save>Évaluation complémentaire</label></div>
+          <label for="avis">Avis</label><select id="avis" data-save data-eval><option value="">À choisir</option><option>Favorable</option><option>Réservé</option><option>Défavorable</option></select>
+          <label for="appreciation">Appréciation transmise à la secrétaire</label><textarea id="appreciation" data-save placeholder="Pas d’information de santé ici : ce texte part dans l’Excel de la secrétaire."></textarea>
           <label for="decisionReason">Motif de confirmation ou d’ajustement</label><textarea id="decisionReason" data-save></textarea>
           <div class="actions screen-only"><button class="primary" type="button" id="compute">Actualiser les résultats</button><button class="secondary" type="button" id="printSummaryBtn">Imprimer la synthèse</button><button class="secondary" type="button" id="exportExcel">Exporter en Excel</button><button class="secondary" type="button" id="exportFull">Exporter le dossier (JSON)</button><button class="danger" type="button" id="resetAll">Nouvelle passation / Nouveau stagiaire</button></div>
         </div>
         <div class="card">
           <h2>Règles de positionnement à appliquer</h2>
           <p>Les niveaux sont attribués séparément en français, mathématiques et bureautique. Aucune moyenne générale ne doit masquer une difficulté dans un domaine.</p>
-          <table><thead><tr><th>Niveau</th><th>Règle français et mathématiques</th><th>Condition de maîtrise</th></tr></thead><tbody>
+          <table><thead><tr><th>Niveau</th><th>Règle des trois domaines</th><th>Condition de maîtrise</th></tr></thead><tbody>
             <tr><td><span class="step one">N1</span></td><td>Les conditions du niveau 2 ne sont pas réunies.</td><td>Avec accompagnement</td></tr>
             <tr><td><span class="step two">N2</span></td><td>Étape 1 ≥ 10/20 et étape 2 ≥ 12/20.</td><td>Dans une situation connue</td></tr>
             <tr><td><span class="step three">N3</span></td><td>Étape 1 ≥ 10/20, étape 2 ≥ 12/20 et étape 3 ≥ 14/20.</td><td>En autonomie avec adaptation</td></tr>
           </tbody></table>
-          <table><thead><tr><th>Profil des trois domaines</th><th>Première proposition</th></tr></thead><tbody>
-            <tr><td>N3 / N3 / N3 ou N3 / N3 / N2</td><td>3 mois</td></tr>
-            <tr><td>Un seul N1 ou majorité de N2</td><td>6 mois</td></tr>
-            <tr><td>Deux ou trois N1</td><td>9 mois</td></tr>
+          <p><strong>Bureautique :</strong> même règle, avec trois étapes notées sur 20. Étape 1, créer : dossier (6), document Word même vide (8), théorie (6). Étape 2 : nom du dossier (4), nom du document (4,5), rangement (3), titre mis en forme (5), liste à puces (3,5). Étape 3 : rouvrir (4), deuxième version (6), son nom (5), titre modifié et date (5). Le texte écrit n’est pas noté.</p>
+          <table><thead><tr><th>Famille de métier</th><th>Français</th><th>Mathématiques</th><th>Bureautique</th></tr></thead><tbody class="famillesRows"></tbody></table>
+          <table><thead><tr><th>Situation</th><th>Première proposition</th></tr></thead><tbody>
+            <tr><td>Tous les niveaux attendus pour le projet sont atteints</td><td>3 mois</td></tr>
+            <tr><td>Un ou plusieurs niveaux attendus ne sont pas atteints, mais les bases sont là</td><td>6 mois</td></tr>
+            <tr><td>Bases fragiles dans au moins deux domaines, ou dans un domaine où le projet demande N3</td><td>9 mois</td></tr>
           </tbody></table>
-          <p><strong>Bureautique :</strong> théorie sur 10 (7 QCM et 3 réponses écrites) et pratique sur les 6 actions du mini-Word, plus l’adaptation. N2 = théorie ≥ 6/10 et au moins 4 actions sur 6 réalisées ; N3 = théorie ≥ 8/10, au moins 5 actions sur 6 et adaptation réalisée ; sinon N1.</p>
-          <p><strong>Garde-fous :</strong> aucun parcours de 3 mois avec un N1. Deux N1 conduisent à 9 mois. Un score inférieur à 8/20 à l’étape 1 en français ou en mathématiques conduit à envisager 9 mois ou une évaluation complémentaire. La décision finale reste pluridisciplinaire.</p>
+          <p><strong>Bases fragiles :</strong> étape 1 sous 10/20 ou étape 2 sous 8/20. <strong>Garde-fous :</strong> aucun parcours de 3 mois avec un N1. Un score inférieur à 8/20 à l’étape 1 en français ou en mathématiques conduit à 9 mois ou à une évaluation complémentaire. Un projet pas encore défini ne pénalise pas le stagiaire. La décision finale reste pluridisciplinaire et tient compte de la fatigabilité, des limitations et des compensations.</p>
         </div>
         <div class="savebar screen-only"><button class="primary" type="button" id="saveEval">Enregistrer les modifications</button><span id="saveEvalMsg" class="small">Pensez à enregistrer après vos corrections.</span></div>
       </div>
@@ -820,14 +840,15 @@
           <tr><td><span class="step two">N2</span></td><td>Étape 1 ≥ 10/20 et étape 2 ≥ 12/20, sans validation suffisante de l’étape 3.</td><td>Situation connue</td></tr>
           <tr><td><span class="step three">N3</span></td><td>Étape 1 ≥ 10/20, étape 2 ≥ 12/20 et étape 3 ≥ 14/20.</td><td>Autonomie et adaptation</td></tr>
         </tbody></table>
-        <h3>Confrontation des trois domaines</h3>
-        <table><thead><tr><th>Profils obtenus</th><th>Proposition</th></tr></thead><tbody>
-          <tr><td>N3 / N3 / N3 ou N3 / N3 / N2</td><td>3 mois</td></tr>
-          <tr><td>Toute combinaison avec un seul N1, ou majorité de N2</td><td>6 mois</td></tr>
-          <tr><td>Deux ou trois domaines N1</td><td>9 mois</td></tr>
-        </tbody></table>
-        <p><strong>Bureautique :</strong> théorie sur 10 (7 QCM et 3 réponses écrites) et pratique sur les 6 actions du mini-Word, plus l’adaptation. N2 = théorie ≥ 6/10 et au moins 4 actions sur 6 réalisées ; N3 = théorie ≥ 8/10, au moins 5 actions sur 6 et adaptation réalisée ; sinon N1.</p>
-        <p><strong>Garde-fous :</strong> aucun parcours de 3 mois n’est proposé en présence d’un N1. Un score inférieur à 8/20 à l’étape 1 en français ou en mathématiques conduit à envisager 9 mois ou une évaluation complémentaire. La décision finale tient compte de la fatigabilité, des limitations fonctionnelles, des compensations, du projet professionnel et du rythme de réalisation.</p>
+        <h3>Confrontation avec le projet professionnel</h3>
+          <p><strong>Bureautique :</strong> même règle, avec trois étapes notées sur 20. Étape 1, créer : dossier (6), document Word même vide (8), théorie (6). Étape 2 : nom du dossier (4), nom du document (4,5), rangement (3), titre mis en forme (5), liste à puces (3,5). Étape 3 : rouvrir (4), deuxième version (6), son nom (5), titre modifié et date (5). Le texte écrit n’est pas noté.</p>
+          <table><thead><tr><th>Famille de métier</th><th>Français</th><th>Mathématiques</th><th>Bureautique</th></tr></thead><tbody class="famillesRows"></tbody></table>
+          <table><thead><tr><th>Situation</th><th>Première proposition</th></tr></thead><tbody>
+            <tr><td>Tous les niveaux attendus pour le projet sont atteints</td><td>3 mois</td></tr>
+            <tr><td>Un ou plusieurs niveaux attendus ne sont pas atteints, mais les bases sont là</td><td>6 mois</td></tr>
+            <tr><td>Bases fragiles dans au moins deux domaines, ou dans un domaine où le projet demande N3</td><td>9 mois</td></tr>
+          </tbody></table>
+          <p><strong>Bases fragiles :</strong> étape 1 sous 10/20 ou étape 2 sous 8/20. <strong>Garde-fous :</strong> aucun parcours de 3 mois avec un N1. Un score inférieur à 8/20 à l’étape 1 en français ou en mathématiques conduit à 9 mois ou à une évaluation complémentaire. Un projet pas encore défini ne pénalise pas le stagiaire. La décision finale reste pluridisciplinaire et tient compte de la fatigabilité, des limitations et des compensations.</p>
       </div>
     </section>
   </main>
@@ -843,7 +864,16 @@
     // Serveur qui reçoit les tests (anonymes : seulement le code prévisite). Essai sur le PC : ?serveur=http://127.0.0.1:8787
     const SERVEUR=(()=>{const s=new URLSearchParams(location.search).get('serveur');return s&&/^(localhost|127\.0\.0\.1)$/.test(location.hostname)&&/^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(s)?s:'https://previsite.esrpbeauvoirrs.workers.dev'})();
     const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
-    const actions=['Créer et retrouver un dossier','Ouvrir Word et saisir un texte','Mettre en forme le titre','Créer une liste à puces','Enregistrer avec le bon nom','Fermer, retrouver et rouvrir le fichier'];
+    // Bureautique : [champ, étape, points sur 20, action]
+    const PRATIQUE=[['pr1',1,6,'Créer un dossier'],['pr2',1,8,'Créer et enregistrer un document Word (même vide)'],
+      ['pr3',2,4,'Donner le bon nom au dossier'],['pr4',2,4.5,'Donner le bon nom au document'],['pr5',2,3,'Ranger le document dans le dossier'],['pr6',2,5,'Mettre en forme le titre (gras, taille 16, centré)'],['pr7',2,3.5,'Faire une liste à puces'],
+      ['pr8',3,4,'Fermer, retrouver et rouvrir le document'],['pr9',3,6,'Enregistrer une deuxième version'],['pr10',3,5,'Donner le bon nom à la deuxième version'],['pr11',3,5,'Modifier le titre et ajouter la date']];
+    const ETAT={0:'Non réalisé',0.5:'En partie',1:'Réalisé'};
+    // Niveau attendu par domaine selon la famille de métier : f = français, m = mathématiques, b = bureautique
+    const FAMILLES={autre:{nom:'Autre projet, ou projet pas encore défini',f:2,m:2,b:2},admin:{nom:'Administratif et secrétariat',f:3,m:2,b:3},technique:{nom:'Technique et laboratoire (technicien de laboratoire et métiers proches)',f:2,m:3,b:2},numerique:{nom:'Métiers du numérique',f:2,m:2,b:3},logistique:{nom:'Logistique',f:2,m:2,b:2}};
+    const DOM={f:'français',m:'mathématiques',b:'bureautique'};
+    $('#famille').innerHTML=Object.entries(FAMILLES).map(([k,x])=>`<option value="${k}">${x.nom}</option>`).join('');
+    $$('.famillesRows').forEach(t=>t.innerHTML=Object.values(FAMILLES).map(x=>`<tr><td>${x.nom}</td><td>N${x.f}</td><td>N${x.m}</td><td>N${x.b}</td></tr>`).join(''));
     let timerState={startedAt:null,completedAt:null,accumulatedMs:0,runningSince:null};
     let currentDossierId=null;
     let resetting=false;
@@ -858,7 +888,7 @@
     // Points d'une question : la validation du formateur (Correcte / En partie / Incorrecte) remplace la correction automatique.
     function vpts(k,auto,max){const v=verdicts()[k];return Object.prototype.hasOwnProperty.call(VERDICT_FACTOR,v)?max*VERDICT_FACTOR[v]:auto}
     function virg(n){return String(Math.round(n*100)/100).replace('.',',')}
-    $('#practiceRows').innerHTML=actions.map((a,i)=>`<tr><td>${a}</td><td class="small" id="pa${i+1}"></td><td><select id="p${i+1}" data-save data-eval><option value="0">Non réalisé</option><option value="3">Réalisé</option></select></td></tr>`).join('');
+    $('#practiceRows').innerHTML=[1,2,3].map(e=>`<tr><th colspan="3">Étape ${e}</th></tr>`+PRATIQUE.filter(p=>p[1]===e).map(([id,,pts,nom])=>`<tr><td><label for="${id}">${nom}</label> <span class="small muted">(${virg(pts)} points)</span></td><td class="small" id="auto_${id}"></td><td><select id="${id}" data-save data-eval><option value="0">Non réalisé</option><option value="0.5">En partie</option><option value="1">Réalisé</option></select></td></tr>`).join('')).join('');
 
     function buildCandidatePages(){
       const panel=$('#candidatePanel'),intro=panel.querySelector(':scope > .card:first-child');intro.classList.add('test-page');intro.dataset.pageTitle='Informations et consignes';
@@ -874,7 +904,7 @@
     function values(){const o={};$$('[data-save]').forEach(el=>{if(el.type==='radio'||el.type==='checkbox'){if(el.checked)o[el.name||el.id]=el.value||true}else o[el.id]=el.value});return o}
     function draft(){return{version:3,data:values(),timer:{...timerState},currentDossierId,savedAt:new Date().toISOString()}}
     function save(updateArchive=true){const payload=draft();if(!openedRemote)localStorage.setItem(KEY,JSON.stringify(payload));updateProgress();renderAnswers();updateTimerUI();if(updateArchive&&timerState.completedAt&&currentDossierId)archiveDossier(false);$('#progressText').textContent='Enregistré sur cet ordinateur à '+new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});}
-    function load(data){$('#verdicts').value='{}';$$('[data-save]').forEach(el=>{if(el.type==='radio'||el.type==='checkbox'){el.checked=data[el.name||el.id]===el.value||data[el.name||el.id]===true}else if(data[el.id]!==undefined)el.value=data[el.id]});MW.fromField();ACT.fromField();compute();updateProgress();renderAnswers()}
+    function load(data){$('#verdicts').value='{}';$$('[data-save]').forEach(el=>{if(el.type==='radio'||el.type==='checkbox'){el.checked=data[el.name||el.id]===el.value||data[el.name||el.id]===true}else if(data[el.id]!==undefined)el.value=data[el.id];else if(el.tagName==='SELECT')el.selectedIndex=0;else el.value=el.id==='verdicts'?'{}':el.id==='manuels'?'[]':el.type==='number'?'0':''});MW.fromField();ACT.fromField();compute();updateProgress();renderAnswers()}
     function updateProgress(){const els=$$('#candidatePanel [data-save]');let done=0;const seen=new Set();els.forEach(el=>{const k=el.name||el.id;if(seen.has(k))return;seen.add(k);if(el.type==='radio'){if(document.querySelector(`input[name="${el.name}"]:checked`))done++}else if(String(el.value).trim())done++});const pct=Math.round(done/seen.size*100)||0;$('#progressBar').style.width=pct+'%';$('#progressText').textContent=`${pct} % des champs de passation renseignés · sauvegarde automatique locale.`}
     document.addEventListener('input',e=>{if(e.target.matches('[data-save]'))save()});document.addEventListener('change',e=>{if(e.target.matches('[data-save]')){save();compute()}});
     $('#saveNow').onclick=save;
@@ -933,8 +963,8 @@
     $('#unlock').onclick=unlockTrainer;
     $('#evaluatorCode').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();unlockTrainer()}});
 
-    function answerMatch(value,expected){const v=String(value||'').trim(),e=String(expected||'').trim();if(!v)return false;if(e.includes(',')){const wanted=e.split(',').map(x=>x.trim());if(wanted.every(x=>/^-?\d+(?:\.\d+)?$/.test(x))){const allPositive=wanted.every(x=>Number(x)>=0);const pattern=allPositive?/\d+(?:[.,]\d+)?/g:/-?\d+(?:[.,]\d+)?/g;const got=(v.match(pattern)||[]).map(x=>Number(x.replace(',','.')));return got.length===wanted.length&&got.every((x,i)=>Math.abs(x-Number(wanted[i]))<0.0001)}const pv=plain(v);let pos=-1;return wanted.every(x=>{const next=pv.indexOf(plain(x),pos+1);if(next<0)return false;pos=next;return true})}if(/^-?\d+(?:\.\d+)?$/.test(e)){const got=Number(v.replace(',','.').replace(/[^0-9.-]/g,''));return Number.isFinite(got)&&Math.abs(got-Number(e))<0.0001}return plain(v)===plain(e)}
-    function objective(group){const els=$$(`[data-math="${group}"]`);let ok=0;els.forEach(el=>{const v=el.type==='radio'?(el.checked?el.value:''):el.value;ok+=vpts(el.name||el.id,answerMatch(v,el.dataset.answer)?1:0,1)});return {ok,total:els.length,pct:els.length?ok/els.length:0}}
+    function answerMatch(value,expected,strict){const v=String(value||'').trim(),e=String(expected||'').trim();if(!v)return false;if(e.includes(',')){const wanted=e.split(',').map(x=>x.trim());if(wanted.every(x=>/^-?\d+(?:\.\d+)?$/.test(x))){const allPositive=wanted.every(x=>Number(x)>=0);const pattern=allPositive?/\d+(?:[.,]\d+)?/g:/-?\d+(?:[.,]\d+)?/g;let got=(v.match(pattern)||[]).map(x=>Number(x.replace(',','.')));if(!strict&&got.length!==wanted.length&&wanted.every(x=>/^\d+$/.test(x)))got=(v.match(/\d+/g)||[]).map(Number);return got.length===wanted.length&&got.every((x,i)=>Math.abs(x-Number(wanted[i]))<0.0001)}const pv=plain(v);let pos=-1;return wanted.every(x=>{const next=pv.indexOf(plain(x).replace(/e$/,''),pos+1);if(next<0)return false;pos=next;return true})}if(/^-?\d+(?:\.\d+)?$/.test(e)){const got=Number(v.split('=').pop().replace(',','.').replace(/[^0-9.-]/g,''));return Number.isFinite(got)&&Math.abs(got-Number(e))<0.0001}return plain(v)===plain(e)}
+    function objective(group){const els=$$(`[data-math="${group}"]`);let ok=0;els.forEach(el=>{const v=el.type==='radio'?(el.checked?el.value:''):el.value;ok+=vpts(el.name||el.id,answerMatch(v,el.dataset.answer,el.id==='m2h')?1:0,1)});return {ok,total:els.length,pct:els.length?ok/els.length:0}}
     function text(id){return String($('#'+id)?.value||'').trim()}
     function plain(v){return String(v||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[’']/g,"'").replace(/[^a-z0-9' ]/g,' ').replace(/\s+/g,' ').trim()}
     function surface(v){return String(v||'').normalize('NFC').replace(/’/g,"'").replace(/\s+([?.!,;:])/g,'$1').replace(/\s+/g,' ').trim()}
@@ -971,21 +1001,33 @@
     function autoData(){const f=frenchSuggestion(),m=['m1','m2','m3'].map(objective);return{french:f,math:m,office:officeKnowledge()}}
     function mathScore(s){return Math.round(s.pct*40)/2}
     function renderAutoCorrection(){const a=autoData();$('#autoSummary').textContent=`Pré-correction proposée : français ${a.french.scores.join(' / ')} sur 20 · mathématiques ${a.math.map(mathScore).join(' / ')} sur 20 · bureautique : théorie ${virg(a.office.ok)}/${a.office.total}.`;$('#autoDetails').innerHTML=`<p><span class="check">Automatique</span>Calculs mathématiques, QCM bureautique et repérage de mots-clés dans les trois réponses rédigées.</p><p><span class="verify">À vérifier</span>${a.french.notes.filter(Boolean).map(esc).join(' · ')}</p><p><span class="verify">À vérifier</span>Une formulation pertinente peut être acceptée même si les mots-clés ne sont pas reconnus. Les explications de raisonnement mathématique et la mise en pratique bureautique restent soumises à l’observation humaine.</p>`;return a}
-    function autoCorrectAll(silent=false){const a=renderAutoCorrection();a.french.scores.forEach((v,i)=>$('#sf'+(i+1)).value=v);a.math.forEach((s,i)=>$('#sm'+(i+1)).value=mathScore(s));compute();save(false);if(!silent)alert('Les scores ont été recalculés en tenant compte de vos validations. Pensez à enregistrer.')}
+    const NOTES=['sf1','sf2','sf3','sm1','sm2','sm3'];
+    function manuels(){try{const x=JSON.parse($('#manuels').value||'[]');return Array.isArray(x)?x:[]}catch{return[]}}
+    function autoCorrectAll(silent=false){const a=renderAutoCorrection();if(!silent)$('#manuels').value='[]';const garde=manuels(),v=[...a.french.scores,...a.math.map(mathScore)];NOTES.forEach((id,i)=>{if(!garde.includes(id))$('#'+id).value=v[i]});compute();save(false);if(!silent)alert('Les scores ont été recalculés en tenant compte de vos validations. Pensez à enregistrer.')}
+    $('#evaluationContent').addEventListener('input',e=>{if(NOTES.includes(e.target.id))$('#manuels').value=JSON.stringify([...new Set([...manuels(),e.target.id])])});
     $('#autoCorrect').onclick=()=>{if(confirm('Recalculer les scores français et mathématiques à partir des réponses et de vos validations (Correcte, En partie, Incorrecte) ? Les scores tapés à la main seront remplacés. Les conditions de la mise en pratique ne changent pas.'))autoCorrectAll(false)};
     function officeWrittenValid(id,value){const v=plain(value),words=v.split(' ').filter(Boolean).length;if(words<4)return false;if(id==='b2'){const copy=/(copi|dupli)/.test(v)&&/(conserv|garde|reste|original|double|deux)/.test(v);const cut=/(coup)/.test(v)&&/(deplac|retir|enlev|supprim|change.*emplacement)/.test(v);return copy&&cut}if(id==='b6')return/(selection|choisi|cliqu|curseur|ouvrir|lancer|activer|bouton|lien)/.test(v);if(id==='b7')return/(menu|contextuel|option|action|propriet|renomm|supprim|copi|coll)/.test(v);return false}
     function officeKnowledge(){let qcmOk=0,qcmTotal=0;['b1','b3','b4','b5','b8','b9','b10'].forEach(n=>{qcmTotal++;const c=document.querySelector(`input[name="${n}"][data-correct]`);qcmOk+=vpts(n,c&&c.checked?1:0,1)});const writtenIds=['b2','b6','b7'],writtenOk=writtenIds.reduce((s,id)=>s+vpts(id,officeWrittenValid(id,text(id))?1:0,1),0);return{ok:qcmOk+writtenOk,total:qcmTotal+writtenIds.length,qcmOk,qcmTotal,writtenOk,writtenTotal:writtenIds.length}}
     function domainLevel(a,b,c){a=+a||0;b=+b||0;c=+c||0;if(a>=10&&b>=12&&c>=14)return 3;if(a>=10&&b>=12)return 2;return 1}
-    function officePractice(){const n=actions.filter((_,i)=>+$('#p'+(i+1)).value===3).length;return{n,total:actions.length,adapt:+$('#adaptation').value===3}}
-    // Même règle qu'avant, écrite en actions : moyenne ≥ 2,5/3 = au moins 5 actions sur 6 ; moyenne ≥ 1,75/3 = au moins 4 actions sur 6.
-    function officeLevel(){const q=officeKnowledge(),p=officePractice();if(q.ok>=8&&p.n>=5&&p.adapt)return 3;if(q.ok>=6&&p.n>=4)return 2;return 1}
-    function route(levels,scores){const count=n=>levels.filter(x=>x===n).length;if((count(3)===3)||(count(3)===2&&count(2)===1))return{m:3,r:'Les trois domaines sont au moins au niveau 2 et deux domaines atteignent le niveau 3.'};if(count(1)>=2)return{m:9,r:'Au moins deux domaines nécessitent un accompagnement régulier.'};if(scores.f1<8||scores.m1<8)return{m:9,r:'Une fragilité importante apparaît dans les fondamentaux de français ou de mathématiques.'};return{m:6,r:'Le profil est intermédiaire ou hétérogène et nécessite une consolidation ciblée.'}}
+    function officeScores(){const t=officeKnowledge(),s=[t.ok*0.6,0,0];PRATIQUE.forEach(([id,e,pts])=>s[e-1]+=pts*(+$('#'+id).value||0));return s.map(x=>Math.round(x*2)/2)}
+    function officeLevel(){return domainLevel(...officeScores())}
+    function notes(p){return[1,2,3].map(i=>+$('#'+p+i).value||0)}
+    function solide(s){return s[0]>=10&&s[1]>=8}
+    function route(n,s,famille){const fam=FAMILLES[famille]||FAMILLES.autre,K=['f','m','b'],ecarts=K.filter(k=>n[k]<fam[k]),frag=K.filter(k=>!solide(s[k])),cle=frag.filter(k=>fam[k]===3),liste=a=>a.map(k=>DOM[k]).join(', ');
+      const detail=ecarts.length?` Écarts avec le projet : ${ecarts.map(k=>`${DOM[k]} N${n[k]}, N${fam[k]} attendu`).join(' ; ')}.`:'';
+      if(s.f[0]<8||s.m[0]<8)return{m:9,r:'Une fragilité importante apparaît dans les fondamentaux de français ou de mathématiques (étape 1 sous 8/20).'+detail};
+      if(frag.length>=2)return{m:9,r:`Les bases sont fragiles dans plusieurs domaines : ${liste(frag)}.`+detail};
+      if(cle.length)return{m:9,r:`Les bases sont fragiles dans un domaine essentiel au projet : ${liste(cle)}.`+detail};
+      if(!ecarts.length)return{m:3,r:'Tous les niveaux attendus pour le projet sont atteints.'};
+      return{m:6,r:'Une consolidation ciblée est nécessaire.'+detail}}
     function compute(){
-      const f=[+$('#sf1').value||0,+$('#sf2').value||0,+$('#sf3').value||0],m=[+$('#sm1').value||0,+$('#sm2').value||0,+$('#sm3').value||0];
-      const lf=domainLevel(...f),lm=domainLevel(...m),lo=officeLevel();const q=officeKnowledge();
-      const op=officePractice();$('#autoOffice').textContent=`${virg(q.ok)}/${q.total} (QCM ${virg(q.qcmOk)}/${q.qcmTotal} · écrites ${virg(q.writtenOk)}/${q.writtenTotal})`;$('#officePractice').textContent=`${op.n}/${op.total} actions réalisées`;$('#officeAdapt').textContent=op.adapt?'Réalisée':'Non réalisée';$('#levelFrench').textContent='N'+lf;$('#levelMath').textContent='N'+lm;$('#levelOffice').textContent='N'+lo;
-      $('#detailFrench').textContent=`Scores ${f.join(' / ')}`;$('#detailMath').textContent=`Scores ${m.join(' / ')}`;$('#detailOffice').textContent=`Théorie ${virg(q.ok)}/${q.total} · pratique ${op.n}/${op.total} actions · adaptation ${op.adapt?'réalisée':'non réalisée'}`;
-      const rr=route([lf,lm,lo],{f1:f[0],m1:m[0]});$('#routeResult').textContent=`Parcours de ${rr.m} mois`;$('#routeReason').textContent=rr.r+' Cette proposition doit être confirmée par l’équipe.';
+      const s={f:notes('sf'),m:notes('sm'),b:officeScores()},n={f:domainLevel(...s.f),m:domainLevel(...s.m),b:domainLevel(...s.b)},q=officeKnowledge(),base=k=>n[k]===1?(solide(s[k])?' · bases acquises':' · bases fragiles'):'';
+      $('#autoOffice').textContent=`${virg(q.ok)}/${q.total} : QCM ${virg(q.qcmOk)}/${q.qcmTotal}, réponses écrites ${virg(q.writtenOk)}/${q.writtenTotal}`;
+      s.b.forEach((x,i)=>$('#sb'+(i+1)).textContent=virg(x)+'/20');
+      [['French','f'],['Math','m'],['Office','b']].forEach(([id,k])=>{$('#level'+id).textContent='N'+n[k];$('#detail'+id).textContent=`Scores ${s[k].map(virg).join(' / ')}${base(k)}`});
+      const rr=route(n,s,$('#famille').value);$('#routeResult').textContent=`Parcours de ${rr.m} mois`;$('#routeReason').textContent=rr.r+' Cette proposition doit être confirmée par l’équipe.';
+      $('#projetEcrit').textContent=$('#project').value.trim()||'non renseigné';
+      const man=manuels();$('#manuelInfo').hidden=!man.length;$('#manuelInfo').textContent='Notes tapées à la main, conservées : '+man.map(id=>(id[1]==='f'?'français':'mathématiques')+' étape '+id[2]).join(', ')+'.';
       $('#printIdentity').textContent=[activeCode()?'Code prévisite '+activeCode().code:'',$('#date').value,$('#project').value].filter(Boolean).join(' · ');
       updateTimerUI();renderAnswers();
     }
@@ -1043,7 +1085,7 @@
         const chosen=document.querySelector(`input[name="${el.name}"]:checked`),correct=document.querySelector(`input[name="${el.name}"][data-correct],input[name="${el.name}"][data-answer]`);
         if(correct)return chosen===correct?{label:'Correcte',className:'correct'}:{label:'À revoir',className:'wrong'};
       }
-      if(el.dataset.answer!==undefined)return answerMatch(value,el.dataset.answer)?{label:'Correcte',className:'correct'}:{label:'À revoir',className:'wrong'};
+      if(el.dataset.answer!==undefined)return answerMatch(value,el.dataset.answer,el.id==='m2h')?{label:'Correcte',className:'correct'}:{label:'À revoir',className:'wrong'};
       if(['b2','b6','b7'].includes(el.id))return officeWrittenValid(el.id,value)?{label:'Mots-clés reconnus',className:'correct'}:{label:'À relire',className:'review'};
       if(/^draftM/.test(el.id))return{label:'Brouillon non noté',className:'review'};
       return{label:'Relecture nécessaire',className:'review'};
@@ -1055,12 +1097,12 @@
     function renderAnswers(){const items=answerItems();let html='';DOMAINES.forEach(([id,title])=>{if(!['tout','arelire',id].includes(answerFilter))return;const shown=items.filter(x=>x.domain===id&&(answerFilter!=='arelire'||(!x.verdict&&!x.draft&&x.auto.className==='review')));html+=`<section class="answer-section"><h3>${title}</h3>${shown.length?shown.map(answerHtml).join(''):`<p class="muted">${answerFilter==='arelire'?'Rien à relire dans ce domaine.':'Aucune réponse trouvée dans ce domaine.'}</p>`}</section>`});$('#answerDump').innerHTML=html}
     $('#answerFilter').addEventListener('click',e=>{const b=e.target.closest('button[data-f]');if(!b)return;answerFilter=b.dataset.f;$$('#answerFilter button').forEach(x=>x.classList.toggle('on',x===b));renderAnswers()});
     $('#answerDump').addEventListener('click',e=>{const b=e.target.closest('.vb');if(!b)return;const k=b.closest('.verdicts').dataset.k,V=verdicts();if(V[k]===b.dataset.v)delete V[k];else V[k]=b.dataset.v;$('#verdicts').value=JSON.stringify(V);evalDirty();autoCorrectAll(true);save()});
-    function resultSnapshot(){const a=autoData();return{francais:$('#levelFrench').textContent,mathematiques:$('#levelMath').textContent,bureautique:$('#levelOffice').textContent,parcours:$('#routeResult').textContent,motif:$('#routeReason').textContent,precorrection:{francais:a.french.scores,mathematiques:a.math.map(mathScore),bureautiqueConnaissances:`${a.office.ok}/${a.office.total}`,bureautiquePratique:`${officePractice().n}/${actions.length}`,validationsFormateur:Object.keys(verdicts()).length,pointsAVerifier:a.french.notes}}}
+    function resultSnapshot(){const a=autoData();return{francais:$('#levelFrench').textContent,mathematiques:$('#levelMath').textContent,bureautique:$('#levelOffice').textContent,parcours:$('#routeResult').textContent,motif:$('#routeReason').textContent,precorrection:{francais:a.french.scores,mathematiques:a.math.map(mathScore),bureautiqueConnaissances:`${a.office.ok}/${a.office.total}`,bureautique:officeScores(),validationsFormateur:Object.keys(verdicts()).length,pointsAVerifier:a.french.notes}}}
     function makeId(){return(globalThis.crypto&&crypto.randomUUID)?crypto.randomUUID():'dossier-'+Date.now()+'-'+Math.random().toString(16).slice(2)}
-    function archiveDossier(showMessage=false){compute();if(!currentDossierId)currentDossierId=makeId();const ac=activeCode();const record={id:currentDossierId,name:ac?ac.code:'Sans code prévisite',code:ac?ac.code:'',cle:ac?ac.cle:'',date:$('#date').value||new Date().toISOString().slice(0,10),project:$('#project').value.trim(),data:values(),timer:{...timerState,accumulatedMs:elapsedMs(),runningSince:null},result:resultSnapshot(),updatedAt:new Date().toISOString()};queueSend(record);if(showMessage)$('#progressText').textContent='Passation envoyée au formateur.'}
+    function archiveDossier(showMessage=false){compute();if(!currentDossierId)currentDossierId=makeId();const ac=activeCode();const record={id:currentDossierId,name:ac?ac.code:'Sans code prévisite',code:ac?ac.code:'',cle:ac?ac.cle:'',date:$('#date').value||new Date().toISOString().slice(0,10),project:$('#project').value.trim(),data:values(),timer:{...timerState,accumulatedMs:elapsedMs(),runningSince:null},result:resultSnapshot(),updatedAt:new Date().toISOString()};noterFicheOuverte();queueSend(record);if(showMessage)$('#progressText').textContent='Passation envoyée au formateur.'}
     function download(name,obj){const blob=new Blob([JSON.stringify(obj,null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),500)}
     $('#exportAnswers').onclick=()=>download('reponses_previsite.json',{version:3,type:'reponses',data:values(),timer:{...timerState,accumulatedMs:elapsedMs(),runningSince:null}});
-    $('#exportFull').onclick=()=>{compute();download('dossier_previsite_complet.json',{version:3,type:'dossier',id:currentDossierId,data:values(),timer:{...timerState,accumulatedMs:elapsedMs(),runningSince:null},result:resultSnapshot(),rules:{francaisEtMaths:{N1:'conditions N2 non réunies',N2:'étape 1 ≥ 10/20 et étape 2 ≥ 12/20',N3:'étape 1 ≥ 10/20, étape 2 ≥ 12/20 et étape 3 ≥ 14/20'},orientation:{troisMois:'N3/N3/N3 ou N3/N3/N2',sixMois:'un N1 ou majorité de N2',neufMois:'deux ou trois N1'}}})};
+    $('#exportFull').onclick=()=>{compute();download('dossier_previsite_complet.json',{version:3,type:'dossier',id:currentDossierId,data:values(),timer:{...timerState,accumulatedMs:elapsedMs(),runningSince:null},result:resultSnapshot(),rules:{francaisEtMaths:{N1:'conditions N2 non réunies',N2:'étape 1 ≥ 10/20 et étape 2 ≥ 12/20',N3:'étape 1 ≥ 10/20, étape 2 ≥ 12/20 et étape 3 ≥ 14/20'},orientation:{troisMois:'niveaux attendus pour le projet atteints',sixMois:'écart avec le projet, bases acquises',neufMois:'bases fragiles dans deux domaines ou dans un domaine où N3 est attendu'}}})};
     $('#importAnswers').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const x=JSON.parse(r.result);load(x.data||x);timerState={startedAt:null,completedAt:null,accumulatedMs:0,runningSince:null,...(x.timer||{}),runningSince:null};currentDossierId=x.id||null;save(false);updateTimerUI()}catch{alert('Le fichier ne peut pas être lu.')}};r.readAsText(f)};
     $('#resetAll').onclick=()=>{if(confirm('Commencer une nouvelle passation ? Le brouillon affiché sera effacé de ce poste. Les tests déjà envoyés restent sur le serveur.')){resetting=true;localStorage.removeItem(KEY);localStorage.removeItem(OLD_KEY);localStorage.removeItem(PAGE_KEY);localStorage.removeItem(PREP_KEY);currentDossierId=null;location.reload()}};
     const raw=localStorage.getItem(KEY)||localStorage.getItem(OLD_KEY);if(raw&&/"identity"/.test(raw)){try{const x=JSON.parse(raw);if(x.data)delete x.data.identity;else delete x.identity;localStorage.setItem(KEY,JSON.stringify(x))}catch{}}if(raw){try{const x=JSON.parse(raw);if(x.data){load(x.data);timerState={startedAt:null,completedAt:null,accumulatedMs:0,runningSince:null,...(x.timer||{})};currentDossierId=x.currentDossierId||null;if(timerState.runningSince){const until=x.savedAt?new Date(x.savedAt).getTime():Date.now();timerState.accumulatedMs=(timerState.accumulatedMs||0)+Math.max(0,until-new Date(timerState.runningSince).getTime());timerState.runningSince=null}}else load(x)}catch{}}else{if(!$('#date').value)$('#date').value=new Date().toISOString().slice(0,10);save(false)}
@@ -1099,18 +1141,19 @@
       onlineTests=r.data.passations||[];const sel=$('#onlineList'),keep=sel.value;
       sel.innerHTML=(onlineTests.length?'':'<option value="">Aucun test reçu</option>')+onlineTests.map(x=>`<option value="${esc(x.code)}">${esc(x.code)} · ${esc(x.date||'')} · ${formatDuration(x.timer?.accumulatedMs||0)} · ${x.termine?'terminé':'en cours'}</option>`).join('');
       if([...sel.options].some(o=>o.value===keep))sel.value=keep;
+      majDates();
       $('#onlineMessage').textContent=`${onlineTests.length} test${onlineTests.length>1?'s':''} reçu${onlineTests.length>1?'s':''} · mis à jour à ${new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})}`;
     }
     $('#prepare').onclick=prepare;
     // ── Enregistrer les modifications du formateur ──
-    function evalDirty(){if(trainerUnlocked)$('#saveEvalMsg').textContent='Modifications pas encore enregistrées.'}
+    function evalDirty(e){if(e&&e.target&&!e.target.matches('[data-save]'))return;if(trainerUnlocked)$('#saveEvalMsg').textContent='Modifications pas encore enregistrées.'}
     function evalSaved(ok){if(!trainerUnlocked||!activeCode())return;$('#saveEvalMsg').textContent=ok?`Modifications enregistrées sur le serveur à ${new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})}.`:'Envoi impossible pour le moment (connexion ?). Les modifications restent sur ce poste et partiront dès que possible. Vous pouvez réessayer.'}
     $('#evaluationContent').addEventListener('input',evalDirty);$('#evaluationContent').addEventListener('change',evalDirty);
     $('#saveEval').onclick=async()=>{const msg=$('#saveEvalMsg');compute();save(false);if(!activeCode()){msg.textContent='Enregistré sur ce poste. Aucun test du serveur n’est ouvert : rien à envoyer.';return}archiveDossier(false);msg.textContent='Enregistrement…';evalSaved(await flushOutbox())};
     // ── Synthèse condensée à imprimer ──
-    function buildPrintSummary(){compute();const f=[1,2,3].map(i=>+$('#sf'+i).value||0),m=[1,2,3].map(i=>+$('#sm'+i).value||0),q=officeKnowledge(),op=officePractice(),items=answerItems().filter(x=>!x.draft),val=items.filter(x=>x.verdict).length,rel=items.filter(x=>!x.verdict&&x.auto.className==='review').length,dec=document.querySelector('input[name="teamDecision"]:checked'),cell=a=>a.map(x=>`<td>${virg(x)}/20</td>`).join('');
-      $('#printSummary').innerHTML=`<p>Temps actif : ${formatDuration(elapsedMs())}</p><table class="ps-table"><thead><tr><th>Domaine</th><th>Étape 1</th><th>Étape 2</th><th>Étape 3</th><th>Niveau</th></tr></thead><tbody><tr><th>Français</th>${cell(f)}<td><b>${esc($('#levelFrench').textContent)}</b></td></tr><tr><th>Mathématiques</th>${cell(m)}<td><b>${esc($('#levelMath').textContent)}</b></td></tr><tr><th>Bureautique</th><td>Théorie ${virg(q.ok)}/${q.total}</td><td>Pratique ${op.n}/${op.total} actions</td><td>Adaptation ${op.adapt?'réalisée':'non réalisée'}</td><td><b>${esc($('#levelOffice').textContent)}</b></td></tr></tbody></table>`
-      +`<p><b>Première proposition :</b> ${esc($('#routeResult').textContent)}. ${esc($('#routeReason').textContent)}</p><p><b>Décision de l’équipe :</b> ${esc(dec?dec.value:'non renseignée')}${text('decisionReason')?' — '+esc(text('decisionReason')):''}</p>`
+    function buildPrintSummary(){compute();const f=notes('sf'),m=notes('sm'),q=officeKnowledge(),sb=officeScores(),items=answerItems().filter(x=>!x.draft),val=items.filter(x=>x.verdict).length,rel=items.filter(x=>!x.verdict&&x.auto.className==='review').length,dec=document.querySelector('input[name="teamDecision"]:checked'),cell=a=>a.map(x=>`<td>${virg(x)}/20</td>`).join('');
+      $('#printSummary').innerHTML=`<p>Temps actif : ${formatDuration(elapsedMs())}</p><table class="ps-table"><thead><tr><th>Domaine</th><th>Étape 1</th><th>Étape 2</th><th>Étape 3</th><th>Niveau</th></tr></thead><tbody><tr><th>Français</th>${cell(f)}<td><b>${esc($('#levelFrench').textContent)}</b></td></tr><tr><th>Mathématiques</th>${cell(m)}<td><b>${esc($('#levelMath').textContent)}</b></td></tr><tr><th>Bureautique</th>${cell(sb)}<td><b>${esc($('#levelOffice').textContent)}</b></td></tr></tbody></table>`
+      +`<p><b>Famille de métier :</b> ${esc(FAMILLES[$('#famille').value].nom)}</p><p><b>Avis :</b> ${esc($('#avis').value||'à compléter')}${text('appreciation')?' — '+esc(text('appreciation')):''}</p><p><b>Première proposition :</b> ${esc($('#routeResult').textContent)}. ${esc($('#routeReason').textContent)}</p><p><b>Décision de l’équipe :</b> ${esc(dec?dec.value:'non renseignée')}${text('decisionReason')?' — '+esc(text('decisionReason')):''}</p>`
       +(text('evalNotes')?`<p><b>Aides, compensations et observations :</b> ${esc(text('evalNotes'))}</p>`:'')
       +`<p class="small">Correction : ${val} réponse${val>1?'s':''} validée${val>1?'s':''} par le formateur${rel?` · ${rel} réponse${rel>1?'s':''} rédigée${rel>1?'s':''} pas encore relue${rel>1?'s':''}`:''}. Le détail des réponses figure dans l’export Excel.</p>`}
     $('#printSummaryBtn').onclick=()=>{buildPrintSummary();window.print()};
@@ -1126,7 +1169,7 @@
       return new Blob([...parts,...central,new Uint8Array(e.buffer)])}
     function xlsxBlob(sheets){const enc=new TextEncoder(),X=s=>String(s??'').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g,'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'),H='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>',NS='http://schemas.openxmlformats.org/',REL=NS+'officeDocument/2006/relationships/';
       const col=i=>{let s='';i++;while(i){s=String.fromCharCode(65+(i-1)%26)+s;i=Math.floor((i-1)/26)}return s};
-      const sheetXml=sh=>H+`<worksheet xmlns="${NS}spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>`+sh.widths.map((w,i)=>`<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`).join('')+'</cols><sheetData>'+sh.rows.map((row,r)=>`<row r="${r+1}">`+row.map((v,c)=>{const ref=col(c)+(r+1),s=r===0?1:0;return typeof v==='number'&&isFinite(v)?`<c r="${ref}" s="${s}"><v>${v}</v></c>`:`<c r="${ref}" s="${s}" t="inlineStr"><is><t xml:space="preserve">${X(v)}</t></is></c>`}).join('')+'</row>').join('')+'</sheetData></worksheet>';
+      const sheetXml=sh=>H+`<worksheet xmlns="${NS}spreadsheetml/2006/main"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView workbookViewId="0"><pane ySplit="${(sh.head||0)+1}" topLeftCell="A${(sh.head||0)+2}" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>`+sh.widths.map((w,i)=>`<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`).join('')+'</cols><sheetData>'+sh.rows.map((row,r)=>`<row r="${r+1}">`+row.map((v,c)=>{const ref=col(c)+(r+1),s=r===0||r===(sh.head||0)?1:0;return typeof v==='number'&&isFinite(v)?`<c r="${ref}" s="${s}"><v>${v}</v></c>`:`<c r="${ref}" s="${s}" t="inlineStr"><is><t xml:space="preserve">${X(v)}</t></is></c>`}).join('')+'</row>').join('')+'</sheetData><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/></worksheet>';
       const styles=H+`<styleSheet xmlns="${NS}spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFDCE8F2"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
       const files=[['[Content_Types].xml',H+`<Types xmlns="${NS}package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>`+sheets.map((_,i)=>`<Override PartName="/xl/worksheets/sheet${i+1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')+'</Types>'],
         ['_rels/.rels',H+`<Relationships xmlns="${NS}package/2006/relationships"><Relationship Id="rId1" Type="${REL}officeDocument" Target="xl/workbook.xml"/></Relationships>`],
@@ -1135,22 +1178,45 @@
         ['xl/styles.xml',styles],...sheets.map((s,i)=>[`xl/worksheets/sheet${i+1}.xml`,sheetXml(s)])];
       return new Blob([zipStore(files.map(([n,t])=>[enc.encode(n),enc.encode(t)]))],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})}
     function saveBlob(name,blob){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
-    function exportExcel(){compute();const ac=activeCode(),code=ac?ac.code:'sans-code',f=[1,2,3].map(i=>+$('#sf'+i).value||0),m=[1,2,3].map(i=>+$('#sm'+i).value||0),q=officeKnowledge(),op=officePractice(),dec=document.querySelector('input[name="teamDecision"]:checked'),c=MW.check(ac?ac.code:'');
+    function exportExcel(){compute();const ac=activeCode(),code=ac?ac.code:'sans-code',f=notes('sf'),m=notes('sm'),q=officeKnowledge(),sb=officeScores(),dec=document.querySelector('input[name="teamDecision"]:checked'),c=MW.check(ac?ac.code:'');
       const synth=[['Rubrique','Valeur'],['Code prévisite',code],['Date',$('#date').value],['Projet',$('#project').value.trim()],['Temps actif',formatDuration(elapsedMs())],
         ['Français étape 1 (/20)',f[0]],['Français étape 2 (/20)',f[1]],['Français étape 3 (/20)',f[2]],['Niveau français',$('#levelFrench').textContent],
         ['Mathématiques étape 1 (/20)',m[0]],['Mathématiques étape 2 (/20)',m[1]],['Mathématiques étape 3 (/20)',m[2]],['Niveau mathématiques',$('#levelMath').textContent],
-        ['Bureautique théorie (/10)',q.ok],['dont QCM (/7)',q.qcmOk],['dont réponses écrites (/3)',q.writtenOk],['Bureautique pratique (actions réalisées /6)',op.n],['Adaptation',op.adapt?'Réalisée':'Non réalisée'],['Niveau bureautique',$('#levelOffice').textContent],
-        ['Première proposition',$('#routeResult').textContent],['Motif',$('#routeReason').textContent],['Décision de l’équipe',dec?dec.value:''],['Motif de la décision',text('decisionReason')],['Aides, compensations et observations',text('evalNotes')]];
+        ['Bureautique étape 1 (/20)',sb[0]],['Bureautique étape 2 (/20)',sb[1]],['Bureautique étape 3 (/20)',sb[2]],['dont théorie (/10)',q.ok],['Niveau bureautique',$('#levelOffice').textContent],
+        ['Famille de métier',FAMILLES[$('#famille').value].nom],['Avis',$('#avis').value],['Appréciation',text('appreciation')],['Première proposition',$('#routeResult').textContent],['Motif',$('#routeReason').textContent],['Décision de l’équipe',dec?dec.value:''],['Motif de la décision',text('decisionReason')],['Aides, compensations et observations',text('evalNotes')]];
       const rep=[['Domaine','Question','Réponse du stagiaire','Réponse attendue / repères','Correction automatique','Validation du formateur']].concat(answerItems().filter(x=>!x.draft).map(x=>[x.domainTitle,x.question,x.answer||'Non renseignée',x.expected,x.auto.label,x.verdict?VERDICT_LABEL[x.verdict]:'']));
-      const prat=[['Action','Correction automatique','Condition retenue']].concat(actions.map((a,i)=>[a,c.items[i]?(c.items[i].ok?'Réalisé':'Non réalisé')+' · '+c.items[i].detail:'',+$('#p'+(i+1)).value===3?'Réalisé':'Non réalisé']),[['Adaptation au changement demandé',(c.adaptation.ok?'Réalisée':'Non réalisée')+' · '+c.adaptation.detail,op.adapt?'Réalisée':'Non réalisée']]);
+      const prat=[['Action','Correction automatique','Condition retenue']].concat(PRATIQUE.map(([id,e,,nom],i)=>[`Étape ${e} · ${nom}`,ETAT[c.items[i].v]+' · '+c.items[i].detail,ETAT[+$('#'+id).value]]));
       saveBlob(`previsite_${code}.xlsx`,xlsxBlob([{name:'Synthèse',rows:synth,widths:[40,70]},{name:'Réponses',rows:rep,widths:[18,45,45,45,22,20]},{name:'Mise en pratique',rows:prat,widths:[38,70,18]}]))}
     $('#exportExcel').onclick=exportExcel;
     $('#exportAllExcel').onclick=()=>{if(!onlineTests.length)return alert('Aucun test reçu à exporter. Cliquez d’abord sur « Actualiser la liste ».');
-      const rows=[['Code prévisite','Date','État','Temps actif','Scores français','Niveau français','Scores mathématiques','Niveau mathématiques','Bureautique théorie','Bureautique pratique','Niveau bureautique','Première proposition','Décision de l’équipe','Dernière mise à jour']].concat(onlineTests.map(x=>{const r=x.result||{},d=x.data||{},p=r.precorrection||{};return[x.code,x.date||'',x.termine?'Terminé':'En cours',formatDuration(x.timer?.accumulatedMs||0),[d.sf1,d.sf2,d.sf3].map(v=>v??'').join(' / '),r.francais||'',[d.sm1,d.sm2,d.sm3].map(v=>v??'').join(' / '),r.mathematiques||'',p.bureautiqueConnaissances||'',p.bureautiquePratique||'',r.bureautique||'',r.parcours||'',d.teamDecision||'',x.maj_le?new Date(x.maj_le).toLocaleString('fr-FR'):'']}));
-      saveBlob('previsite_tous_les_tests.xlsx',xlsxBlob([{name:'Tests reçus',rows,widths:[16,12,10,12,16,10,18,10,14,14,10,22,22,20]}]))};
+      const rows=[['Code prévisite','Date','État','Temps actif','Projet','Famille de métier','Scores français','Niveau français','Scores mathématiques','Niveau mathématiques','Scores bureautique','Niveau bureautique','Première proposition','Décision de l’équipe','Avis','Appréciation']].concat(surChaqueFiche(onlineTests,x=>[x.code,dateFr(x.date),x.termine?'Terminé':'En cours',formatDuration(x.timer?.accumulatedMs||0),$('#project').value.trim(),FAMILLES[$('#famille').value].nom,notes('sf').map(virg).join(' / '),$('#levelFrench').textContent,notes('sm').map(virg).join(' / '),$('#levelMath').textContent,officeScores().map(virg).join(' / '),$('#levelOffice').textContent,x.termine?$('#routeResult').textContent:'',decision(),$('#avis').value,text('appreciation')]));
+      saveBlob('previsite_tous_les_tests.xlsx',xlsxBlob([{name:'Tests reçus',rows,widths:[16,12,10,12,28,28,16,10,18,14,16,12,20,20,13,45]}]))};
     MW.onChange=()=>save();
-    function applyPracticeAuto(){const c=MW.check(activeCode()?activeCode().code:'');c.items.forEach((x,i)=>{const s=$('#p'+(i+1));if(s)s.value=x.ok?'3':'0'});$('#adaptation').value=c.adaptation.ok?'3':'0';compute()}
-    function renderPracticeAuto(){const c=MW.check(activeCode()?activeCode().code:''),mark=x=>`<span class="${x.ok?'mw-ok':'mw-ko'}">${x.ok?'Réalisé':'Non réalisé'}</span> · ${esc(x.detail)}`;c.items.forEach((x,i)=>{const td=$('#pa'+(i+1));if(td)td.innerHTML=mark(x)});$('#adaptAuto').innerHTML='Correction automatique : '+mark(c.adaptation);$('#mwDocs').innerHTML=MW.filesHtml()}
+    function applyPracticeAuto(){const c=MW.check(activeCode()?activeCode().code:'');c.items.forEach((x,i)=>$('#'+PRATIQUE[i][0]).value=String(x.v));compute()}
+    function renderPracticeAuto(){const c=MW.check(activeCode()?activeCode().code:'');c.items.forEach((x,i)=>$('#auto_'+PRATIQUE[i][0]).innerHTML=`<span class="${x.v===1?'mw-ok':x.v?'':'mw-ko'}">${ETAT[x.v]}</span> · ${esc(x.detail)}`);$('#adaptAuto').textContent=c.note;$('#mwDocs').innerHTML=MW.filesHtml()}
+    // Met une fiche reçue à l'écran. Les fiches d'avant le 15/12/2026 sont converties à la nouvelle grille.
+    function afficherFiche(x){currentDossierId=x.id;openedRemote={code:x.code,cle:x.cle};timerState={startedAt:null,completedAt:null,accumulatedMs:0,runningSince:null,...(x.timer||{}),runningSince:null};const d=x.data||{};load(d);
+      if(!x.termine&&!timerState.completedAt)return;
+      if(d.pr1===undefined){applyPracticeAuto();[['p1',['pr1','pr5']],['p2',['pr2']],['p3',['pr6']],['p4',['pr7']],['p5',['pr2','pr3','pr4','pr5']],['p6',['pr8']],['adaptation',['pr9','pr11']]].forEach(([a,n])=>{if(d[a]==='3')n.forEach(id=>$('#'+id).value='1')})}
+      if(d.manuels===undefined){const p=x.result&&x.result.precorrection,v=p?[...(p.francais||[]),...(p.mathematiques||[])]:[];$('#manuels').value=JSON.stringify(NOTES.filter((id,i)=>d[id]!==undefined&&(v[i]===undefined||+d[id]!==+v[i])))}
+      const a=autoData(),garde=manuels(),v=[...a.french.scores,...a.math.map(mathScore)];NOTES.forEach((id,i)=>{if(!garde.includes(id))$('#'+id).value=v[i]});compute()}
+    function noterFicheOuverte(){if(!openedRemote)return;const x=onlineTests.find(t=>t.code===openedRemote.code);if(x){x.data=values();x.result=resultSnapshot();x.date=$('#date').value||x.date;x.project=$('#project').value.trim()}}
+    // Passe les fiches une par une à l'écran pour les recalculer, puis remet ce qui était affiché. Rien n'est envoyé.
+    function surChaqueFiche(liste,f){noterFicheOuverte();const avant={d:values(),t:{...timerState},id:currentDossierId,r:openedRemote};try{return liste.map(x=>{afficherFiche(x);return f(x)})}finally{openedRemote=avant.r;timerState=avant.t;currentDossierId=avant.id;load(avant.d);renderPracticeAuto()}}
+    const dateFr=d=>/^\d{4}-\d\d-\d\d$/.test(d||'')?d.split('-').reverse().join('/'):(d||'sans date');
+    function decision(){return document.querySelector('input[name="teamDecision"]:checked')?.value||''}
+    function majDates(){const s=$('#secDate'),g=s.value,n={};onlineTests.filter(x=>x.termine).forEach(x=>n[x.date||'']=(n[x.date||'']||0)+1);const k=Object.keys(n).sort().reverse();s.innerHTML=k.length?k.map(d=>`<option value="${esc(d)}">${dateFr(d)} · ${n[d]} test${n[d]>1?'s':''}</option>`).join(''):'<option value="">Aucun test terminé</option>';if(k.includes(g))s.value=g}
+    function fichesDuJour(){return onlineTests.filter(x=>x.termine&&(x.date||'')===$('#secDate').value)}
+    $('#secExcel').onclick=()=>{const l=fichesDuJour();if(!l.length)return alert('Aucun test terminé à cette date. Cliquez d’abord sur « Actualiser la liste ».');
+      const d=dateFr($('#secDate').value);let sansAvis=0,sansDecision=0;
+      const rows=surChaqueFiche(l,x=>{const dec=decision(),mois=dec||$('#routeResult').textContent.replace('Parcours de ',''),avis=$('#avis').value;if(!avis)sansAvis++;if(!dec)sansDecision++;return['',$('#project').value.trim()||FAMILLES[$('#famille').value].nom,$('#levelFrench').textContent,$('#levelMath').textContent,$('#levelOffice').textContent,avis||'À compléter',mois+(dec?'':' (proposition)'),text('appreciation'),x.code]});
+      saveBlob(`Previsite_du_${d.replace(/\//g,'-')}.xlsx`,xlsxBlob([{name:'Prévisite '+d.replace(/\//g,'-'),head:2,rows:[['Prévisite du '+d],[],['Nom et prénom','Projet professionnel','Français','Mathématiques','Bureautique','Avis','Durée préconisée','Appréciation','Code prévisite (repère pour mettre les noms)'],...rows],widths:[30,32,11,15,13,14,20,50,20]}]));
+      $('#secMsg').textContent=`Excel téléchargé : ${l.length} test${l.length>1?'s':''}.`+(sansAvis?` Avis à compléter : ${sansAvis}.`:'')+(sansDecision?` Décision de l’équipe absente : ${sansDecision} (la durée est alors la proposition calculée).`:'')+' Ajoutez les noms, enregistrez, puis préparez le mail.'};
+    try{$('#secMail').value=localStorage.getItem('previsite-mail-secretaire')||''}catch{}
+    $('#secMail').addEventListener('change',()=>{try{localStorage.setItem('previsite-mail-secretaire',$('#secMail').value.trim())}catch{}});
+    $('#secEnvoi').onclick=()=>{const n=fichesDuJour().length;if(!n)return alert('Choisissez d’abord une date avec des tests terminés.');const d=dateFr($('#secDate').value);
+      location.href='mailto:'+encodeURIComponent($('#secMail').value.trim()).replace('%40','@')+'?subject='+encodeURIComponent('Prévisite du '+d)+'&body='+encodeURIComponent(`Bonjour,\r\n\r\nVous trouverez en pièce jointe les résultats de la prévisite du ${d} (${n} candidat${n>1?'s':''}) : niveaux, avis et durée préconisée.\r\n\r\nCordialement`);
+      $('#secMsg').textContent='Le mail s’ouvre dans votre messagerie. Joignez l’Excel complété avec les noms avant d’envoyer.'};
     async function openEvaluator(){if(!trainerUnlocked)await unlockTrainer();if(trainerUnlocked)showPanel('evaluatorPanel')}
     $('#openEvaluator').onclick=openEvaluator;$('#openEvaluator2').onclick=openEvaluator;
     $('#showRules').onclick=()=>showPanel('guidePanel');
@@ -1159,7 +1225,7 @@
     ['#prepCode','#prepPassword'].forEach(s=>$(s).addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();prepare()}}));
     $('#changeCode').onclick=()=>{if(timerState.startedAt&&!confirm('Le test est déjà commencé avec ce code. Changer le code ?'))return;$('#trainerForm').hidden=false;$('#trainerDone').hidden=true;$('#prepPassword').focus()};
     $('#refreshOnline').onclick=refreshOnline;
-    $('#loadOnline').onclick=()=>{const r=onlineTests.find(x=>x.code===$('#onlineList').value);if(!r)return;if(!openedRemote&&prep&&timerState.startedAt&&!timerState.completedAt)return alert(`Une passation est en cours sur ce poste (code ${prep.code}). Pour ne pas l’effacer, ouvrez ce test depuis un autre poste, ou attendez la fin de la passation.`);currentDossierId=r.id;openedRemote={code:r.code,cle:r.cle};timerState={startedAt:null,completedAt:null,accumulatedMs:0,runningSince:null,...(r.timer||{}),runningSince:null};load(r.data||{});save(false);compute();renderAutoCorrection();renderPracticeAuto();$('#onlineMessage').textContent=`Test ${r.code} ouvert. Vos scores d’évaluateur sont enregistrés avec lui.`};
+    $('#loadOnline').onclick=()=>{const r=onlineTests.find(x=>x.code===$('#onlineList').value);if(!r)return;if(!openedRemote&&prep&&timerState.startedAt&&!timerState.completedAt)return alert(`Une passation est en cours sur ce poste (code ${prep.code}). Pour ne pas l’effacer, ouvrez ce test depuis un autre poste, ou attendez la fin de la passation.`);noterFicheOuverte();afficherFiche(r);save(false);renderAutoCorrection();renderPracticeAuto();$('#onlineMessage').textContent=`Test ${r.code} ouvert. Vos scores d’évaluateur sont enregistrés avec lui.`};
     $('#deleteOnline').onclick=async()=>{const code=$('#onlineList').value;if(!code)return alert('Choisissez un test.');if(!confirm(`Supprimer définitivement du serveur le test ${code} ?`))return;try{const r=await api('/api/passations/'+encodeURIComponent(code),{method:'DELETE',auth:true});if(!r.ok)return alert((r.data&&r.data.erreur)||'Suppression impossible.')}catch{return alert('Serveur injoignable.')}refreshOnline()};
     window.addEventListener('online',flushOutbox);
     setInterval(()=>{if(Object.keys(outbox()).length)flushOutbox()},60000);
